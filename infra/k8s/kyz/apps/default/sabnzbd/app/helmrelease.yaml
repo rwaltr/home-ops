@@ -79,12 +79,20 @@ spec:
         storageClass: openebs-hostpath
         globalMounts:
           - path: /config
-      # NZB staging area — sonarr/radarr hardlink from here into /media (same
-      # tank filesystem, so imports are instant). NOT backed up (source data).
+      # Legacy staging area for existing SAB jobs. This is a separate ZFS
+      # dataset from /media, so it cannot be hardlinked into the library.
       downloads:
         type: hostPath
         hostPath: /var/tank/nas/downloads
         globalMounts:
           - path: /downloads
+      # Prepared for future jobs. Arr already mounts the same dataset at /media,
+      # so /media/downloads can be hardlinked into /media/movies and /media/tv.
+      # Keep SAB's active download directories unchanged during preparation.
+      hardlinkDownloads:
+        type: hostPath
+        hostPath: /var/tank/nas/library/media/downloads
+        globalMounts:
+          - path: /media/downloads
       tmp:
         type: emptyDir

@@ -81,6 +81,13 @@ spec:
         hostPath: /var/tank/nas/downloads
         globalMounts:
           - path: /downloads
+      # Same dataset as /media, so Arr can hardlink /media/downloads into its
+      # library instead of copying. Legacy /downloads stays for old jobs.
+      hardlinkDownloads:
+        type: hostPath
+        hostPath: /var/tank/nas/library/media/downloads
+        globalMounts:
+          - path: /media/downloads
       media:
         type: hostPath
         hostPath: /var/tank/nas/library/media

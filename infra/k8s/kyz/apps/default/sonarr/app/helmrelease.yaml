@@ -76,13 +76,20 @@ spec:
         storageClass: openebs-hostpath
         globalMounts:
           - path: /config
-      # RW so sonarr can hardlink/move completed downloads into the library.
-      # tank is not backed up (source data lives outside snapshot scope).
+      # Legacy staging area for existing jobs. Separate ZFS dataset from
+      # /media, so it cannot hardlink into the library.
       downloads:
         type: hostPath
         hostPath: /var/tank/nas/downloads
         globalMounts:
           - path: /downloads
+      # Same dataset as /media, so sonarr can hardlink /media/downloads into the
+      # library instead of copying. Mounted explicitly for clarity.
+      hardlinkDownloads:
+        type: hostPath
+        hostPath: /var/tank/nas/library/media/downloads
+        globalMounts:
+          - path: /media/downloads
       media:
         type: hostPath
         hostPath: /var/tank/nas/library/media
