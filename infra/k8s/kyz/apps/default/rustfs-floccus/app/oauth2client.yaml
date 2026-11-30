@@ -1,0 +1,29 @@
+---
+# RustFS Console SSO is limited to a dedicated Kanidm group. Floccus itself
+# authenticates to the S3 API with a bucket-scoped service credential.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmOAuth2Client
+metadata:
+  name: rustfs-floccus
+spec:
+  kanidmRef:
+    name: kanidm
+    namespace: identity
+  displayname: RustFS Floccus
+  origin: https://rustfs-floccus.waltr.tech
+  redirectUrl:
+    - https://rustfs-floccus.waltr.tech/rustfs/admin/v3/oidc/callback/default
+  scopeMap:
+    - group: rustfs_floccus_admins
+      scopes:
+        - openid
+        - profile
+        - email
+        - groups
+  disableConsentPrompt: true
+  preferShortUsername: true
+  secretKeyAliases:
+    clientId:
+      - RUSTFS_IDENTITY_OPENID_CLIENT_ID
+    clientSecret:
+      - RUSTFS_IDENTITY_OPENID_CLIENT_SECRET

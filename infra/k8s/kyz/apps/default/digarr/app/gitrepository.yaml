@@ -1,0 +1,12 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/source.toolkit.fluxcd.io/gitrepository_v1.json
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: digarr
+spec:
+  interval: 1h
+  url: https://github.com/iuliandita/digarr
+  ref:
+    tag: v2.4.0
+    commit: 0ccaca77db63a47b13ed0feafd3e2d7090a7e1ba

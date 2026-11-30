@@ -1,5 +1,9 @@
 # HomeBox (home inventory)
 
+Kept is staged as the replacement. Keep this workload and its PVC until the
+HomeBox ZIP import, attachments, and records pass user review. See `docs/kept.md`
+for the migration steps.
+
 Inventory of everything in the house — items, locations, labels, photos, custom
 fields, and the maintenance reminders that ride on them. Written in Go against
 SQLite with an embedded UI: the whole thing idles under ~50MB, which is why it

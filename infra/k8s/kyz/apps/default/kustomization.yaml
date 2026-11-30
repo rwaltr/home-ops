@@ -40,10 +40,14 @@ resources:
   - ./freshrss/ks.yaml
   - ./forgejo/ks.yaml
   - ./navidrome/ks.yaml
+  - ./digarr/ks.yaml
   - ./kavita/ks.yaml
   - ./audiobookshelf/ks.yaml
   - ./homebox/ks.yaml
   - ./homebox-companion/ks.yaml
+  # Kept runs beside HomeBox until its ZIP import and attachment checks pass.
+  - ./kept/ks.yaml
+  - ./rustfs-floccus/ks.yaml
   - ./homepage/ks.yaml
   - ./beancount-stack/ks.yaml
   - ./it-tools/ks.yaml

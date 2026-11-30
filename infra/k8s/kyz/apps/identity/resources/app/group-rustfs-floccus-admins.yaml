@@ -1,0 +1,13 @@
+---
+# RustFS maps this Kanidm group to its built-in consoleAdmin IAM policy.
+# The OAuth2 client only issues tokens to members of this group.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmGroup
+metadata:
+  name: rustfs-floccus-admins
+spec:
+  kanidmRef:
+    name: kanidm
+  kanidmName: rustfs_floccus_admins
+  members:
+    - rwaltr

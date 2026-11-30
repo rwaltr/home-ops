@@ -1,0 +1,91 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+# This RustFS instance is dedicated to Floccus data. The existing kopiur-system
+# RustFS remains the backup destination and is not reused as an application store.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: rustfs-floccus
+spec:
+  interval: 1h
+  chart:
+    spec:
+      chart: rustfs
+      version: 1.0.6
+      sourceRef:
+        kind: HelmRepository
+        name: rustfs-floccus
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      strategy: rollback
+      retries: 3
+  values:
+    fullnameOverride: rustfs-floccus
+    replicaCount: 1
+    mode:
+      standalone:
+        enabled: true
+        existingClaim:
+          dataClaim: floccus-rustfs-data
+      distributed:
+        enabled: false
+    secret:
+      existingSecret: rustfs-floccus-credentials
+    config:
+      rustfs:
+        obs_log_directory: ""
+        console_enable: "true"
+    ingress:
+      enabled: false
+    serviceAccount:
+      automount: false
+    podAnnotations:
+      reloader.stakater.com/auto: "true"
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        # The existing RustFS instance measured a 925Mi peak.
+        memory: 1536Mi
+    extraEnv:
+      - name: RUSTFS_BROWSER_REDIRECT_URL
+        value: https://rustfs-floccus.waltr.tech
+      - name: RUSTFS_IDENTITY_OPENID_ENABLE
+        value: "on"
+      - name: RUSTFS_IDENTITY_OPENID_CONFIG_URL
+        value: https://idm.waltr.tech/oauth2/openid/rustfs-floccus
+      - name: RUSTFS_IDENTITY_OPENID_CLIENT_ID
+        valueFrom:
+          secretKeyRef:
+            name: rustfs-floccus-kanidm-oauth2-credentials
+            key: RUSTFS_IDENTITY_OPENID_CLIENT_ID
+      - name: RUSTFS_IDENTITY_OPENID_CLIENT_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: rustfs-floccus-kanidm-oauth2-credentials
+            key: RUSTFS_IDENTITY_OPENID_CLIENT_SECRET
+      - name: RUSTFS_IDENTITY_OPENID_SCOPES
+        value: openid,profile,email,groups
+      - name: RUSTFS_IDENTITY_OPENID_REDIRECT_URI
+        value: https://rustfs-floccus.waltr.tech/rustfs/admin/v3/oidc/callback/default
+      - name: RUSTFS_IDENTITY_OPENID_REDIRECT_URI_DYNAMIC
+        value: "off"
+      - name: RUSTFS_IDENTITY_OPENID_DISPLAY_NAME
+        value: Kanidm
+      - name: RUSTFS_IDENTITY_OPENID_GROUPS_CLAIM
+        value: groups
+      # The Kanidm OAuth2 client is restricted to rustfs_floccus_admins.
+      # Only members of that group receive this built-in RustFS admin policy.
+      - name: RUSTFS_IDENTITY_OPENID_ROLE_POLICY
+        value: consoleAdmin
+      # Extension IDs are browser-assigned. CORS does not grant S3 access. IAM
+      # still requires the dedicated bucket-scoped Floccus service credential.
+      - name: RUSTFS_CORS_ALLOWED_ORIGINS
+        value: "*"
+      - name: RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS
+        value: https://rustfs-floccus.waltr.tech

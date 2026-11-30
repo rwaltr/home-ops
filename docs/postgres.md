@@ -7,16 +7,18 @@ one shared `postgres16` for years and moved his apps back to SQLite in 2024-12.
 A shared server would save one process, but it costs cross-namespace
 credentials and all-or-nothing outages and upgrades.
 
-|                |                                                                                    |
-| -------------- | ---------------------------------------------------------------------------------- |
-| Operator       | `apps/cnpg-system/cloudnative-pg` (CNPG 1.30)                                      |
-| Backups        | Barman Cloud plugin, `apps/cnpg-system/cloudnative-pg/plugin`, same namespace      |
-| Object store   | RustFS `s3://cnpg/` (`tank/backup/k8s`), one prefix per database (`serverName`)    |
-| S3 credentials | RustFS user `cnpg`, policy `cnpg-rw` (bucket `cnpg` only), 1Password `cnpg-rustfs` |
-| Template       | `infra/k8s/kyz/components/cnpg/pg18` (ported from bjw-s-labs/home-ops)             |
-| Clusters       | `immich/immich-postgres` (template), `kritika/kritika-postgres` (own, see below)   |
+|                |                                                                                                                    |
+| -------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Operator       | `apps/cnpg-system/cloudnative-pg` (CNPG 1.30)                                                                      |
+| Backups        | Barman Cloud plugin, `apps/cnpg-system/cloudnative-pg/plugin`, same namespace                                      |
+| Object store   | RustFS `s3://cnpg/` (`tank/backup/k8s`), one prefix per database (`serverName`)                                    |
+| S3 credentials | RustFS user `cnpg`, policy `cnpg-rw` (bucket `cnpg` only), 1Password `cnpg-rustfs`                                 |
+| Template       | `infra/k8s/kyz/components/cnpg/pg18` (ported from bjw-s-labs/home-ops)                                             |
+| Clusters       | `immich/immich-postgres` (template), `kritika/kritika-postgres` (custom), `default/kept-postgres` (`docs/kept.md`) |
 
 ## The template
+
+Kept uses a custom PG18 `Cluster` with the shared Barman base. The chart's external-Postgres roles hook needs an explicit superuser Secret. See `docs/kept.md` for its bootstrap task.
 
 An app opts in from its `ks.yaml`:
 
