@@ -10,7 +10,10 @@ dir="${MISE_PROJECT_ROOT}/infra/k8s/kyz/apps/default/kept/app"
 for name in backup db postgres; do
   manifest="${dir}/external-secret-${name}.yaml"
   [[ -f "$manifest" ]] || die "missing Kept ExternalSecret: ${manifest}"
-  kubectl apply --server-side --force-conflicts \
+  # -n default: the manifests carry no namespace (Flux sets it), so applying them
+  # into whatever namespace the kubeconfig context points at would create
+  # Secrets nothing reads.
+  kubectl -n default apply --server-side --force-conflicts \
     --field-manager=kustomize-controller -f "$manifest" >/dev/null
 done
 for secret in kept-backup-credentials kept-db-roles kept-postgres-superuser; do

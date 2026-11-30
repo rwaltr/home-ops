@@ -22,7 +22,7 @@ references in `fnox.toml` and values in 1Password — never in git.
 
 | Written by                                  | Examples                                                                                                                                         |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **You**, by hand in 1Password               | Cloudflare, OpenRouter, Pushover, GitHub App, Reolink, Soulseek, and issue #1177 app credentials (see below)                                     |
+| **You**, by hand in 1Password               | Cloudflare, OpenRouter, Pushover, GitHub App, Reolink, Soulseek, and the Kept/Digarr/Floccus credentials (see below)                             |
 | **Terraform**, `infra/terraform/bootstrap/` | the Tailscale operator's OAuth client, the cluster's Cloudflare DNS tokens, the MikroTik MCP server's bearer token, CLIProxyAPI's front-door key |
 | **External Secrets**, in the cluster        | Homepage's session cookie secret, FreshRSS's OIDC crypto key — see below                                                                         |
 
@@ -31,7 +31,7 @@ only thing in the repo that writes to 1Password. It cannot create the credential
 it authenticates as, so that one is hand-made — see `docs/tailscale.md` for the
 one-time step.
 
-## Issue #1177 app items
+## Kept, Digarr and Floccus items
 
 Create these items by hand before reconciling the new apps. Use the exact field
 names because ExternalSecrets maps them into Kubernetes Secrets.

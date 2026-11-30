@@ -58,6 +58,10 @@ spec:
       - name: RUSTFS_IDENTITY_OPENID_ENABLE
         value: "on"
       - name: RUSTFS_IDENTITY_OPENID_CONFIG_URL
+        # The issuer, not the discovery document: RustFS appends
+        # /.well-known/openid-configuration itself (crates/iam/src/oidc/
+        # provider.rs, discovery_url_from_config_url), and it strips the suffix
+        # if one is given. Kanidm's issuer is per client, so the path matters.
         value: https://idm.waltr.tech/oauth2/openid/rustfs-floccus
       - name: RUSTFS_IDENTITY_OPENID_CLIENT_ID
         valueFrom:
