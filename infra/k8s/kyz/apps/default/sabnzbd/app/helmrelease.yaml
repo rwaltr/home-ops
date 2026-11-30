@@ -90,7 +90,7 @@ spec:
       # here. Arr needs no extra mount: it already sees this as /media/downloads
       # through its /media mount, and a nested bind mount would break link().
       # SAB has no /media mount, so it needs this one.
-      mediaDownloads:
+      media-downloads:
         type: hostPath
         hostPath: /var/tank/nas/library/media/downloads
         globalMounts:
