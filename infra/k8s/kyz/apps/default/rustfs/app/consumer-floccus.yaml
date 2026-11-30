@@ -1,7 +1,7 @@
 ---
 # One consumer of the shared RustFS: a bucket plus a keypair scoped to it.
 # To add another, copy this file, change the three names and the bucket, and add the
-# Secret to the provisioner's volumes (provisioner.yaml). docs/rustfs-apps.md has the
+# Secret to the provisioner's volumes (provisioner.yaml). docs/rustfs.md has the
 # steps. The provisioner finds consumers by the directories mounted under /consumers.
 #
 # The keypair is generated here, then created inside RustFS by the provisioner. Read

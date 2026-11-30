@@ -4,7 +4,7 @@
 # Provisions every consumer of the shared RustFS: a bucket, a policy limited to it, and
 # a service account holding the consumer's generated keypair (resources/provision.sh).
 # Each consumer is one Secret mounted under /consumers; see consumer-floccus.yaml and
-# docs/rustfs-apps.md. A CronJob rather than a Job: a Job's pod template is
+# docs/rustfs.md. A CronJob rather than a Job: a Job's pod template is
 # immutable, so Flux could not apply a later change to it. It also repairs drift,
 # and drift is real here. A service account made under an earlier root credential
 # keeps listing but answers AccessDenied once the root credential changes, and only
@@ -54,15 +54,15 @@ spec:
                 - name: RUSTFS_ACCESS_KEY
                   valueFrom:
                     secretKeyRef:
-                      name: rustfs-apps-credentials
+                      name: rustfs-credentials
                       key: RUSTFS_ACCESS_KEY
                 - name: RUSTFS_SECRET_KEY
                   valueFrom:
                     secretKeyRef:
-                      name: rustfs-apps-credentials
+                      name: rustfs-credentials
                       key: RUSTFS_SECRET_KEY
                 - name: RUSTFS_ENDPOINT
-                  value: rustfs-apps-svc.default.svc.cluster.local:9000
+                  value: rustfs-svc.default.svc.cluster.local:9000
                 # `$(VAR)` expands only against variables defined above it. The keys are
                 # hex, so nothing needs URL-encoding. Each consumer's own alias is built
                 # by the script from its Secret.

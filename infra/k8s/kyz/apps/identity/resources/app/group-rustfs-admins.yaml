@@ -4,10 +4,10 @@
 apiVersion: kaniop.rs/v1beta1
 kind: KanidmGroup
 metadata:
-  name: rustfs-apps-admins
+  name: rustfs-admins
 spec:
   kanidmRef:
     name: kanidm
-  kanidmName: rustfs_apps_admins
+  kanidmName: rustfs_admins
   members:
     - rwaltr

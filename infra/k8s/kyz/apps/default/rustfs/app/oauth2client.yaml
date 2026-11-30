@@ -4,17 +4,17 @@
 apiVersion: kaniop.rs/v1beta1
 kind: KanidmOAuth2Client
 metadata:
-  name: rustfs-apps
+  name: rustfs
 spec:
   kanidmRef:
     name: kanidm
     namespace: identity
-  displayname: RustFS (apps)
-  origin: https://rustfs-apps.waltr.tech
+  displayname: RustFS
+  origin: https://rustfs.waltr.tech
   redirectUrl:
-    - https://rustfs-apps.waltr.tech/rustfs/admin/v3/oidc/callback/default
+    - https://rustfs.waltr.tech/rustfs/admin/v3/oidc/callback/default
   scopeMap:
-    - group: rustfs_apps_admins
+    - group: rustfs_admins
       scopes:
         - openid
         - profile
