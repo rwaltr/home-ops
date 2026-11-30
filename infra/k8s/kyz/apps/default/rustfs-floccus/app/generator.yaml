@@ -1,0 +1,60 @@
+---
+# RustFS root credentials for the Floccus instance. Nothing outside the cluster
+# needs them: sign-in is Kanidm, and the provisioner below reads them in-cluster.
+#
+# Hex, 32 characters: RustFS says to avoid `/` in an access key and to prefer a
+# plain alphanumeric one. A 32-character hex root key was exercised against
+# rustfs 1.0.6 and worked.
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: rustfs-floccus-root
+spec:
+  length: 16
+  digits: 6
+  symbols: 0
+  encoding: hex
+  allowRepeat: true
+  secretKeys:
+    - RUSTFS_ACCESS_KEY
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: rustfs-floccus-root-secret
+spec:
+  length: 32
+  digits: 12
+  symbols: 0
+  encoding: hex
+  allowRepeat: true
+  secretKeys:
+    - RUSTFS_SECRET_KEY
+---
+# The bucket-scoped keypair a browser puts into Floccus. The provisioner creates the
+# RustFS service account with exactly these values.
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: floccus-s3
+spec:
+  length: 16
+  digits: 6
+  symbols: 0
+  encoding: hex
+  allowRepeat: true
+  secretKeys:
+    - S3_ACCESS_KEY
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: floccus-s3-secret
+spec:
+  length: 32
+  digits: 12
+  symbols: 0
+  encoding: hex
+  allowRepeat: true
+  secretKeys:
+    - S3_SECRET_KEY

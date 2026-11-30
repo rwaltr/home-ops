@@ -44,17 +44,11 @@ spec:
         size: 10Gi
         storageClass: openebs-hostpath
         accessMode: ReadWriteOnce
-    # Kept's restic snapshots go to a bucket on the backup-only RustFS.
-    # The Floccus workload uses its separate RustFS instance.
+    # Kept's own restic scheduler stays off. Kopiur snapshots the files PVC and CNPG
+    # backs up Postgres, so it would be a second path. It would also need a credential
+    # on the backup-only RustFS, whose root credential does not belong in this namespace.
     backup:
-      enabled: true
-      existingSecret: kept-backup-credentials
-      env:
-        KEPT_BACKUP_S3_BUCKET: kept-backups
-        KEPT_BACKUP_S3_ENDPOINT: http://rustfs-svc.kopiur-system.svc.cluster.local:9000
-        KEPT_BACKUP_S3_REGION: us-east-1
-        KEPT_BACKUP_S3_PREFIX: kept/
-        KEPT_BACKUP_S3_FORCE_PATH_STYLE: "true"
+      enabled: false
     extraEnv:
       - name: KEPT_OIDC_ISSUER
         value: https://idm.waltr.tech/oauth2/openid/kept

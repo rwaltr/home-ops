@@ -23,6 +23,15 @@ spec:
           port: 9000
         - protocol: TCP
           port: 9001
+    # The provisioner (provisioner.yaml) creates the bucket and service account over
+    # the S3 and admin API. Without this rule the policy would shut it out.
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: floccus-provisioner
+      ports:
+        - protocol: TCP
+          port: 9000
   egress:
     - to:
         - namespaceSelector:

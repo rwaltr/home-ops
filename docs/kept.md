@@ -7,31 +7,33 @@ Kept is staged beside HomeBox for a data import. Keep HomeBox and its backups un
 - `infra/k8s/kyz/apps/default/kept/` deploys Kept at `https://kept.waltr.tech` on `envoy-internal` only.
 - The chart uses an external per-app CNPG PostgreSQL 18 cluster. Barman sends database backups to the backup RustFS.
 - Kept stores attachments on the `kept-data` PVC. Kopiur snapshots that PVC to the backup repository.
-- Kept's encrypted restic backups use a dedicated bucket on the backup-only RustFS. Kopiur also snapshots the files PVC, and CNPG backs up Postgres.
+- Backups are Kopiur snapshots of the files PVC plus CNPG's Barman backups of Postgres. Kept's own restic scheduler is off, so there is one backup path per kind of data.
 - Kanidm OIDC is available for sign-in. Create the first owner with Kept's setup code, then link the account to Kanidm in **Settings → Sign-in and security**.
 
 The upstream chart README says it has not yet been installed on a real cluster. It renders and validates upstream, but the first cluster install remains an explicit verification step.
 
-## 1Password items
+## Credentials
 
-Create these items before reconciling the app. Store values only in 1Password.
+Nothing here needs a 1Password item. The database passwords, the Postgres superuser
+and Kept's master key are generated in the cluster (`generators.yaml`), as described
+in `docs/secrets.md`.
 
-| Item                      | Fields                                                                                               |
-| ------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `kept-keys`               | `KEPT_SECRET_KEY`, `KEPT_AUTH_SECRET`                                                                |
-| `kept-db`                 | `KEPT_DB_OWNER_PASSWORD`, `KEPT_DB_APP_PASSWORD`, `KEPT_DB_AUTH_PASSWORD`, `KEPT_DB_SYSTEM_PASSWORD` |
-| `kept-postgres-superuser` | Login `username` and `password`                                                                      |
-| `kept-backup`             | `KEPT_BACKUP_PASSWORD`, `KEPT_BACKUP_S3_ACCESS_KEY_ID`, `KEPT_BACKUP_S3_SECRET_ACCESS_KEY`           |
+**Export the master key once, off the cluster.** `KEPT_SECRET_KEY` unlocks everything
+Kept encrypted, including secret fields and the data in any backup it made. It lives
+only in the `kept-keys` Secret, so a rebuilt cluster would mint a different one and
+could not read the old data. After the first reconcile, copy `KEPT_SECRET_KEY` and
+`KEPT_AUTH_SECRET` into a 1Password item by hand:
 
-Set the `kept-postgres-superuser` Login username to `postgres`. Use hex-encoded random values for the four database passwords. Kept places them in PostgreSQL connection URLs. The chart's roles hook reads the superuser credential from the same Secret that CNPG uses.
+```sh
+kubectl -n default get secret kept-keys -o jsonpath='{.data.KEPT_SECRET_KEY}' | base64 -d
+```
 
-Before deployment, create bucket `kept-backups` on the existing backup RustFS. Its console has no HTTPRoute. Open it with `kubectl -n kopiur-system port-forward svc/rustfs-svc 9001:9001` and log in with the root credentials in 1Password item `kopia`. Create a separate service account with `s3:*` limited to `arn:aws:s3:::kept-backups` and its objects. Store its credentials and a restic password of at least 12 characters in `kept-backup`.
-
-Run `mise run secrets:verify` after creating the items. The check reports labels only.
+The four database passwords are safe to lose: a deleted Secret mints new ones, which
+CNPG and the chart's roles Job apply.
 
 ## First install
 
-1. Run `mise run kept:seed` from this branch before merging. It applies and waits for the Kept backup, database-role, and superuser ExternalSecrets, then seeds the empty Barman prefix.
+1. Run `mise run kept:seed` before the cluster exists. It applies the generators and the database-role and superuser ExternalSecrets, waits for them, then seeds the empty Barman prefix. It refuses to run once the `kept-postgres` Cluster exists; see "Resetting a failed first bootstrap" below.
 2. Merge and let Flux create the CNPG cluster and Kept release.
 3. Read the one-time setup code from the Kept pod logs. Enter it at `https://kept.waltr.tech` and create the owner account.
 4. Link that account to Kanidm under **Settings → Sign-in and security**. Keep the local password as the recovery path.
@@ -51,3 +53,19 @@ Kept imports the HomeBox v0.26.1+ backup ZIP. HomeBox 0.27.1 is already deployed
 The importer does not move HomeBox users, roles, or notification settings. It imports one collection as a Kept location. The old HomeBox MCP client also needs to be replaced with Kept's MCP endpoint after the cutover. Neither companion nor MCP is redirected automatically.
 
 Do not remove the old manifests or PVC in this deployment change. The import itself requires the running HomeBox data and a human review of the imported records.
+
+## Resetting a failed first bootstrap
+
+The `kept-postgres` Cluster recovers from a Barman prefix, so on first creation it
+needs one `kept:seed` wrote. If Flux created the Cluster before the seed, it retries
+forever and `kept:seed` refuses to run because the Cluster exists. Reset only the
+unready Cluster and its new PVC, then seed:
+
+```sh
+kubectl -n default delete cluster kept-postgres
+kubectl -n default delete pvc kept-postgres-1   # a leftover PVC is reused, not restored
+mise run kept:seed
+flux reconcile ks kept -n default
+```
+
+This touches no HomeBox data.
