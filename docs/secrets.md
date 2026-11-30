@@ -44,7 +44,7 @@ ExternalSecret keeps a value from re-minting on every reconcile.
 | `kept-postgres-superuser` | `kept-postgres-superuser` (hex)                     | CNPG superuser and the chart's roles Job                       |
 | `kept-keys`               | `kept-keys` (`KEPT_SECRET_KEY`, `KEPT_AUTH_SECRET`) | Kept's master key and sign-in secret                           |
 | `digarr-secrets`          | `digarr` (encryption key, first-admin password)     | Digarr                                                         |
-| `rustfs-apps-credentials` | `rustfs-apps-root` (`ACCESS`, `SECRET`, hex)        | Root login of the shared RustFS                                |
+| `rustfs-credentials`      | `rustfs-root` (`ACCESS`, `SECRET`, hex)             | Root login of the shared RustFS                                |
 | `s3-<consumer>`           | `s3-<consumer>` (one pair per consumer)             | A consumer's keypair; `rustfs-provisioner` creates the account |
 
 **Export two of them once, off the cluster.** The rest are safe to lose: deleting a

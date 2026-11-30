@@ -1,11 +1,11 @@
 # Shared RustFS for application data
 
-`rustfs-apps` is one RustFS instance for application data that needs an S3 API. Floccus is the first consumer. The existing `kopiur-system/rustfs` stays the backup destination only. Do not store application data there.
+`rustfs` is one RustFS instance for application data that needs an S3 API. Floccus is the first consumer. The existing `kopiur-system/rustfs` stays the backup destination only. Do not store application data there.
 
 ## What it is
 
-- Console: `https://rustfs-apps.waltr.tech`. S3 API: `https://s3.waltr.tech`. Both routes attach only to `envoy-internal`.
-- Console sign-in uses Kanidm OIDC. The `rustfs_apps_admins` group holds only `rwaltr`. Members get the built-in `consoleAdmin` policy.
+- Console: `https://rustfs.waltr.tech`. S3 API: `https://s3.waltr.tech`. Both routes attach only to `envoy-internal`.
+- Console sign-in uses Kanidm OIDC. The `rustfs_admins` group holds only `rwaltr`. Members get the built-in `consoleAdmin` policy.
 - Consumers never use that login. Each gets its own bucket and keypair, and the keypair reaches only that bucket.
 - Kopiur backs up the PVC to the backup RustFS, nightly.
 - CORS is open on the S3 API because browser-extension origins are assigned per browser. CORS does not authorize a request. RustFS still requires the bucket-scoped keypair.
@@ -14,7 +14,7 @@
 
 Nothing here needs a 1Password item. ESO `Password` generators mint everything in the cluster, with `refreshInterval: "0"` so a value never re-mints under a running server.
 
-- `rustfs-apps-credentials` is the root login. Nothing outside the cluster uses it. The provisioner reads it in-cluster.
+- `rustfs-credentials` is the root login. Nothing outside the cluster uses it. The provisioner reads it in-cluster.
 - `s3-<consumer>` holds one consumer's keypair, bucket name and description.
 
 ## How a consumer is provisioned
@@ -34,7 +34,7 @@ The first account appears on the first tick after RustFS is up.
 
 ## Add a consumer
 
-Copy `infra/k8s/kyz/apps/default/rustfs-apps/app/consumer-floccus.yaml` and change:
+Copy `infra/k8s/kyz/apps/default/rustfs/app/consumer-floccus.yaml` and change:
 
 - every `s3-floccus` to `s3-<consumer>` (the generator, the ExternalSecret, its target Secret and its generator reference),
 - `S3_BUCKET` and `S3_DESCRIPTION`.
@@ -52,7 +52,7 @@ Losing `s3-<consumer>` is harmless. The Secret is minted again, the provisioner 
 
 ## Keep braced variables out of the provisioner script
 
-`rustfs-apps` runs Flux `postBuild` substitution for its Kopiur backup. Flux replaces an unset braced variable with nothing, and fails the build on a comment that names the syntax. The script uses plain `$name` only. The rule is also in the script's header.
+`rustfs` runs Flux `postBuild` substitution for its Kopiur backup. Flux replaces an unset braced variable with nothing, and fails the build on a comment that names the syntax. The script uses plain `$name` only. The rule is also in the script's header.
 
 ## Sign-in needs an outbound allow
 

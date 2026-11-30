@@ -3,16 +3,16 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: rustfs-apps
+  name: rustfs
 spec:
   components:
     - ../../../../components/kopiur/backup
   interval: 1h
-  path: ./infra/k8s/kyz/apps/default/rustfs-apps/app
+  path: ./infra/k8s/kyz/apps/default/rustfs/app
   postBuild:
     substitute:
-      APP: rustfs-apps
-      PVC: rustfs-apps-data
+      APP: rustfs
+      PVC: rustfs-data
       KOPIUR_RUNAS: "10001"
       KOPIUR_CRON: "H 22 * * *"
   prune: true

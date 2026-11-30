@@ -1,6 +1,6 @@
 # Floccus bookmark sync
 
-Floccus is a browser extension and mobile app. It syncs native bookmarks. It does not run a server, so it uses the shared RustFS S3 backend in [rustfs-apps.md](rustfs-apps.md).
+Floccus is a browser extension and mobile app. It syncs native bookmarks. It does not run a server, so it uses the shared RustFS S3 backend in [rustfs.md](rustfs.md).
 
 ## Backend
 
