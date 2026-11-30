@@ -3,37 +3,37 @@
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
-  name: rustfs-floccus-console
+  name: rustfs-apps-console
   annotations:
     gatus.home-operations.com/endpoint: |-
       conditions: ["[STATUS] == 200"]
     gethomepage.dev/enabled: "true"
-    gethomepage.dev/name: RustFS (Floccus)
-    gethomepage.dev/description: Floccus object storage console
+    gethomepage.dev/name: RustFS (apps)
+    gethomepage.dev/description: Shared S3 object storage console
     gethomepage.dev/group: Storage
 spec:
   parentRefs:
     - name: envoy-internal
       namespace: network
   hostnames:
-    - rustfs-floccus.waltr.tech
+    - rustfs-apps.waltr.tech
   rules:
     - backendRefs:
-        - name: rustfs-floccus-svc
+        - name: rustfs-apps-svc
           port: 9001
 ---
 # The S3 API is an internal endpoint for browser clients on the LAN.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
-  name: rustfs-floccus-s3
+  name: rustfs-apps-s3
 spec:
   parentRefs:
     - name: envoy-internal
       namespace: network
   hostnames:
-    - s3-floccus.waltr.tech
+    - s3.waltr.tech
   rules:
     - backendRefs:
-        - name: rustfs-floccus-svc
+        - name: rustfs-apps-svc
           port: 9000

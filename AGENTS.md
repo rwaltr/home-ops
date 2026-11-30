@@ -94,7 +94,8 @@ Ping a skill explicitly with `/skill:verify-change` if the model doesn't auto-lo
 - `docs/books.md` — Kavita + Audiobookshelf over the tank `books` dataset, why acquisition is still unsolved, and the disabled slskd (Soulseek)
 - `docs/homebox.md` — legacy HomeBox deployment, retained until the Kept import is verified
 - `docs/kept.md` — Kept deployment, Kanidm sign-in, CNPG, and staged HomeBox ZIP migration
-- `docs/floccus.md` — Floccus browser sync through a dedicated RustFS S3 backend
+- `docs/rustfs-apps.md` — the shared RustFS S3 backend for application data: how a consumer gets a bucket and keypair, and why it is not the backup RustFS
+- `docs/floccus.md` — Floccus browser sync, the first consumer of that RustFS
 - `docs/digarr.md` — Digarr music discovery, Kanidm sign-in, and internal media connections
 - `docs/homepage.md` — Homepage service dashboard
 - `docs/kanidm.md` — Kanidm identity provider (kaniop, SQLite) and the OAuth

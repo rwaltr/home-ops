@@ -1,8 +1,10 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/batch/cronjob_v1.json
 #
-# Provisions the Floccus bucket, its policy and the browser service account
-# (resources/provision.sh). A CronJob rather than a Job: a Job's pod template is
+# Provisions every consumer of the shared RustFS: a bucket, a policy limited to it, and
+# a service account holding the consumer's generated keypair (resources/provision.sh).
+# Each consumer is one Secret mounted under /consumers; see consumer-floccus.yaml and
+# docs/rustfs-apps.md. A CronJob rather than a Job: a Job's pod template is
 # immutable, so Flux could not apply a later change to it. It also repairs drift,
 # and drift is real here. A service account made under an earlier root credential
 # keeps listing but answers AccessDenied once the root credential changes, and only
@@ -14,7 +16,7 @@
 apiVersion: batch/v1
 kind: CronJob
 metadata:
-  name: floccus-provisioner
+  name: rustfs-provisioner
 spec:
   schedule: "*/10 * * * *"
   concurrencyPolicy: Forbid
@@ -30,7 +32,7 @@ spec:
       template:
         metadata:
           labels:
-            app.kubernetes.io/name: floccus-provisioner
+            app.kubernetes.io/name: rustfs-provisioner
         spec:
           restartPolicy: Never
           automountServiceAccountToken: false
@@ -52,29 +54,20 @@ spec:
                 - name: RUSTFS_ACCESS_KEY
                   valueFrom:
                     secretKeyRef:
-                      name: rustfs-floccus-credentials
+                      name: rustfs-apps-credentials
                       key: RUSTFS_ACCESS_KEY
                 - name: RUSTFS_SECRET_KEY
                   valueFrom:
                     secretKeyRef:
-                      name: rustfs-floccus-credentials
+                      name: rustfs-apps-credentials
                       key: RUSTFS_SECRET_KEY
-                - name: S3_ACCESS_KEY
-                  valueFrom:
-                    secretKeyRef:
-                      name: floccus-s3
-                      key: S3_ACCESS_KEY
-                - name: S3_SECRET_KEY
-                  valueFrom:
-                    secretKeyRef:
-                      name: floccus-s3
-                      key: S3_SECRET_KEY
+                - name: RUSTFS_ENDPOINT
+                  value: rustfs-apps-svc.default.svc.cluster.local:9000
                 # `$(VAR)` expands only against variables defined above it. The keys are
-                # hex, so nothing needs URL-encoding.
+                # hex, so nothing needs URL-encoding. Each consumer's own alias is built
+                # by the script from its Secret.
                 - name: RC_HOST_root
-                  value: http://$(RUSTFS_ACCESS_KEY):$(RUSTFS_SECRET_KEY)@rustfs-floccus-svc.default.svc.cluster.local:9000
-                - name: RC_HOST_sa
-                  value: http://$(S3_ACCESS_KEY):$(S3_SECRET_KEY)@rustfs-floccus-svc.default.svc.cluster.local:9000
+                  value: http://$(RUSTFS_ACCESS_KEY):$(RUSTFS_SECRET_KEY)@$(RUSTFS_ENDPOINT)
               securityContext:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true
@@ -94,11 +87,18 @@ spec:
                   mountPath: /home/rc
                 - name: tmp
                   mountPath: /tmp
+                # One mount per consumer. Add the next one here.
+                - name: consumer-floccus
+                  mountPath: /consumers/floccus
+                  readOnly: true
           volumes:
             - name: config
               configMap:
-                name: floccus-provisioner
+                name: rustfs-provisioner
             - name: home
               emptyDir: {}
             - name: tmp
               emptyDir: {}
+            - name: consumer-floccus
+              secret:
+                secretName: s3-floccus

@@ -1,11 +1,12 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
-# This RustFS instance is dedicated to Floccus data. The existing kopiur-system
+# The shared RustFS for application data (Floccus today). The existing kopiur-system
 # RustFS remains the backup destination and is not reused as an application store.
+# Each consumer gets its own bucket and keypair; see docs/rustfs-apps.md.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: rustfs-floccus
+  name: rustfs-apps
 spec:
   interval: 1h
   chart:
@@ -14,7 +15,7 @@ spec:
       version: 1.0.6
       sourceRef:
         kind: HelmRepository
-        name: rustfs-floccus
+        name: rustfs-apps
   install:
     remediation:
       retries: 3
@@ -24,17 +25,17 @@ spec:
       strategy: rollback
       retries: 3
   values:
-    fullnameOverride: rustfs-floccus
+    fullnameOverride: rustfs-apps
     replicaCount: 1
     mode:
       standalone:
         enabled: true
         existingClaim:
-          dataClaim: floccus-rustfs-data
+          dataClaim: rustfs-apps-data
       distributed:
         enabled: false
     secret:
-      existingSecret: rustfs-floccus-credentials
+      existingSecret: rustfs-apps-credentials
     config:
       rustfs:
         obs_log_directory: ""
@@ -54,7 +55,13 @@ spec:
         memory: 1536Mi
     extraEnv:
       - name: RUSTFS_BROWSER_REDIRECT_URL
-        value: https://rustfs-floccus.waltr.tech
+        value: https://rustfs-apps.waltr.tech
+      # RustFS blocks outbound requests that resolve to private addresses, and
+      # idm.waltr.tech resolves to one here, so OIDC discovery failed with "provider not
+      # discovered" and console sign-in never worked. This names the one origin to allow.
+      # Origin only, no path.
+      - name: RUSTFS_OUTBOUND_ALLOW_ORIGINS
+        value: https://idm.waltr.tech
       - name: RUSTFS_IDENTITY_OPENID_ENABLE
         value: "on"
       - name: RUSTFS_IDENTITY_OPENID_CONFIG_URL
@@ -62,34 +69,35 @@ spec:
         # /.well-known/openid-configuration itself (crates/iam/src/oidc/
         # provider.rs, discovery_url_from_config_url), and it strips the suffix
         # if one is given. Kanidm's issuer is per client, so the path matters.
-        value: https://idm.waltr.tech/oauth2/openid/rustfs-floccus
+        value: https://idm.waltr.tech/oauth2/openid/rustfs-apps
       - name: RUSTFS_IDENTITY_OPENID_CLIENT_ID
         valueFrom:
           secretKeyRef:
-            name: rustfs-floccus-kanidm-oauth2-credentials
+            name: rustfs-apps-kanidm-oauth2-credentials
             key: RUSTFS_IDENTITY_OPENID_CLIENT_ID
       - name: RUSTFS_IDENTITY_OPENID_CLIENT_SECRET
         valueFrom:
           secretKeyRef:
-            name: rustfs-floccus-kanidm-oauth2-credentials
+            name: rustfs-apps-kanidm-oauth2-credentials
             key: RUSTFS_IDENTITY_OPENID_CLIENT_SECRET
       - name: RUSTFS_IDENTITY_OPENID_SCOPES
         value: openid,profile,email,groups
       - name: RUSTFS_IDENTITY_OPENID_REDIRECT_URI
-        value: https://rustfs-floccus.waltr.tech/rustfs/admin/v3/oidc/callback/default
+        value: https://rustfs-apps.waltr.tech/rustfs/admin/v3/oidc/callback/default
       - name: RUSTFS_IDENTITY_OPENID_REDIRECT_URI_DYNAMIC
         value: "off"
       - name: RUSTFS_IDENTITY_OPENID_DISPLAY_NAME
         value: Kanidm
       - name: RUSTFS_IDENTITY_OPENID_GROUPS_CLAIM
         value: groups
-      # The Kanidm OAuth2 client is restricted to rustfs_floccus_admins.
+      # The Kanidm OAuth2 client is restricted to rustfs_apps_admins.
       # Only members of that group receive this built-in RustFS admin policy.
       - name: RUSTFS_IDENTITY_OPENID_ROLE_POLICY
         value: consoleAdmin
-      # Extension IDs are browser-assigned. CORS does not grant S3 access. IAM
-      # still requires the dedicated bucket-scoped Floccus service credential.
+      # Browser-extension origins are assigned per browser, so they cannot be listed.
+      # CORS does not grant S3 access. IAM still requires a bucket-scoped service
+      # credential from a consumer.
       - name: RUSTFS_CORS_ALLOWED_ORIGINS
         value: "*"
       - name: RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS
-        value: https://rustfs-floccus.waltr.tech
+        value: https://rustfs-apps.waltr.tech
