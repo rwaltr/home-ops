@@ -92,7 +92,10 @@ Ping a skill explicitly with `/skill:verify-change` if the model doesn't auto-lo
 - `docs/freshrss.md` — FreshRSS
 - `docs/navidrome.md` — Navidrome (Subsonic/OpenSubsonic)
 - `docs/books.md` — Kavita + Audiobookshelf over the tank `books` dataset, why acquisition is still unsolved, and the disabled slskd (Soulseek)
-- `docs/homebox.md` — HomeBox home inventory
+- `docs/homebox.md` — legacy HomeBox deployment, retained until the Kept import is verified
+- `docs/kept.md` — Kept deployment, Kanidm sign-in, CNPG, and staged HomeBox ZIP migration
+- `docs/floccus.md` — Floccus browser sync through a dedicated RustFS S3 backend
+- `docs/digarr.md` — Digarr music discovery, Kanidm sign-in, and internal media connections
 - `docs/homepage.md` — Homepage service dashboard
 - `docs/kanidm.md` — Kanidm identity provider (kaniop, SQLite) and the OAuth
   requirement that put it on the list
@@ -110,9 +113,10 @@ Ping a skill explicitly with `/skill:verify-change` if the model doesn't auto-lo
 - **Adding a new service**: add to the Flux GitOps layout under `infra/k8s/kyz/apps/`.
   See the service docs under `docs/`.
 - **Checking the cluster's secrets exist**: `mise run secrets:verify` walks every
-  ExternalSecret and checks each 1Password item/field it references (labels only,
-  never values). It reads the manifests, so it cannot drift from them. It does not
-  own or create the items — see `infra/terraform/bootstrap/`.
+  ExternalSecret in an enabled Kustomization and checks each 1Password item/field
+  it references (labels only, never values). It reads the manifests, so it cannot
+  drift from them. It does not own or create the items — see
+  `infra/terraform/bootstrap/`.
 - **Adding a new Flatcar host**: see the `flatcar-vm` skill.
 - **Adding cloud resources**: add a Terraform workspace/`.tf` under `infra/terraform/`,
   then `mise run tf:plan <workspace>` before `tf:apply`.
