@@ -25,6 +25,12 @@ spec:
       retries: 3
   values:
     replicaCount: 1
+    # The chart's values.yaml at tag v2.4.0 still pins the v2.3.0 image: upstream syncs
+    # the digest in a commit after the tag. Left to the default, this ran 2.3.0 while
+    # every doc said 2.4.0. Pin the image here so the version is the one we mean.
+    image:
+      tag: "2.4.0"
+      digest: sha256:b0f9f08a419a21ab80eaad8136773070e88b2e0f731e95d2191254e7c4db3686
     ingress:
       enabled: false
       controllerNamespace: network
