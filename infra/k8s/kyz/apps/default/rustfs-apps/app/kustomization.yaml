@@ -3,8 +3,8 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - ./external-secret.yaml
-  - ./generator.yaml
+  - ./consumer-floccus.yaml
+  - ./credentials.yaml
   - ./helmrelease.yaml
   - ./helmrepository.yaml
   - ./http-route.yaml
@@ -13,9 +13,8 @@ resources:
   - ./persistentvolumeclaim.yaml
   - ./provisioner.yaml
 configMapGenerator:
-  - name: floccus-provisioner
+  - name: rustfs-provisioner
     files:
       - provision.sh=./resources/provision.sh
-      - policy.json=./resources/policy.json
 generatorOptions:
   disableNameSuffixHash: true

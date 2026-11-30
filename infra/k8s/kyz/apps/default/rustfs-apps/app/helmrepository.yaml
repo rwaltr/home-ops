@@ -3,7 +3,7 @@
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: HelmRepository
 metadata:
-  name: rustfs-floccus
+  name: rustfs-apps
 spec:
   interval: 1h
   url: https://charts.rustfs.com
