@@ -28,7 +28,7 @@ Nothing here needs a 1Password item. ESO `Password` generators mint everything i
 
 Step 4 recreates rather than updates on purpose. A service account made under an earlier root credential still lists but answers `AccessDenied`, and `service-account update` does not repair it. Only remove-and-create does. This was reproduced against RustFS 1.0.6.
 
-One consumer failing does not stop the others. The run still exits non-zero, so the Job shows as failed. The script refuses a bucket name that is not a plain lowercase S3 name, because the name goes into a policy document.
+The script waits once for RustFS, then gives up after three minutes. One consumer failing does not stop the others, and it does not retry. The run still exits non-zero, so the Job shows as failed. The script refuses a bucket name that is not a plain lowercase S3 name, because the name goes into a policy document.
 
 The first account appears on the first tick after RustFS is up.
 
@@ -36,7 +36,7 @@ The first account appears on the first tick after RustFS is up.
 
 Copy `infra/k8s/kyz/apps/default/rustfs-apps/app/consumer-floccus.yaml` and change:
 
-- both `s3-floccus` names to `s3-<consumer>`,
+- every `s3-floccus` to `s3-<consumer>` (the generator, the ExternalSecret, its target Secret and its generator reference),
 - `S3_BUCKET` and `S3_DESCRIPTION`.
 
 Then, in `provisioner.yaml`, add a `volumeMounts` entry at `/consumers/<consumer>` and a matching `volumes` entry that mounts the new Secret. List the new file in `app/kustomization.yaml`.

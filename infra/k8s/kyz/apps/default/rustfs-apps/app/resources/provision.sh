@@ -15,6 +15,18 @@
 set -eu
 
 if [ "$#" -eq 0 ]; then
+  # RustFS may still be starting, or restarting after a root-credential change. Wait
+  # here once for all consumers, and give up well inside the job's deadline.
+  tries=0
+  until command rc --no-color ls root/ >/dev/null 2>&1; do
+    tries=$((tries + 1))
+    if [ "$tries" -ge 60 ]; then
+      echo "RustFS did not come up" >&2
+      exit 1
+    fi
+    echo "waiting for RustFS"
+    sleep 3
+  done
   failed=0
   for dir in /consumers/*/; do
     [ -d "$dir" ] || continue
@@ -31,9 +43,9 @@ bucket=$(cat "$dir/S3_BUCKET")
 description=$(cat "$dir/S3_DESCRIPTION")
 
 # The bucket name goes into a policy document, so refuse anything that is not a plain
-# S3 bucket name.
+# S3 bucket name. Two characters or fewer is also refused, since S3 needs three.
 case "$bucket" in
-  *[!a-z0-9.-]* | "" | -* | .*)
+  *[!a-z0-9.-]* | "" | -* | .* | ? | ??)
     echo "invalid bucket name: $bucket" >&2
     exit 1
     ;;
@@ -44,11 +56,9 @@ esac
 export RC_HOST_sa="http://$ak:$sk@$RUSTFS_ENDPOINT"
 rc() { command rc --no-color --no-progress "$@"; }
 
-# RustFS may still be starting, or restarting after a root-credential change.
-until rc bucket create "root/$bucket" --ignore-existing --quiet 2>/dev/null; do
-  echo "waiting for RustFS"
-  sleep 3
-done
+# RustFS is up by now, so a failure here is this consumer's. Fail it and move on
+# instead of retrying until the job's deadline, which would starve the others.
+rc bucket create "root/$bucket" --ignore-existing --quiet
 
 policy=/tmp/$bucket.json
 cat >"$policy" <<JSON
