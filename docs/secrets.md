@@ -22,7 +22,7 @@ references in `fnox.toml` and values in 1Password — never in git.
 
 | Written by                                  | Examples                                                                                                                                         |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **You**, by hand in 1Password               | the Cloudflare account token, the OpenRouter key, the Pushover user key, the GitHub App keys, the Reolink and Soulseek logins                    |
+| **You**, by hand in 1Password               | Cloudflare, OpenRouter, Pushover, GitHub App, Reolink, Soulseek, and issue #1177 app credentials (see below)                                     |
 | **Terraform**, `infra/terraform/bootstrap/` | the Tailscale operator's OAuth client, the cluster's Cloudflare DNS tokens, the MikroTik MCP server's bearer token, CLIProxyAPI's front-door key |
 | **External Secrets**, in the cluster        | Homepage's session cookie secret, FreshRSS's OIDC crypto key — see below                                                                         |
 
@@ -30,6 +30,27 @@ references in `fnox.toml` and values in 1Password — never in git.
 only thing in the repo that writes to 1Password. It cannot create the credential
 it authenticates as, so that one is hand-made — see `docs/tailscale.md` for the
 one-time step.
+
+## Issue #1177 app items
+
+Create these items by hand before reconciling the new apps. Use the exact field
+names because ExternalSecrets maps them into Kubernetes Secrets.
+
+| Item                      | Required fields                                                                                      | Used by                                               |
+| ------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| `kept-keys`               | `KEPT_SECRET_KEY`, `KEPT_AUTH_SECRET`                                                                | Kept data and sign-in encryption                      |
+| `kept-db`                 | `KEPT_DB_OWNER_PASSWORD`, `KEPT_DB_APP_PASSWORD`, `KEPT_DB_AUTH_PASSWORD`, `KEPT_DB_SYSTEM_PASSWORD` | Kept's four CNPG roles                                |
+| `kept-postgres-superuser` | Login `username` and `password`                                                                      | CNPG bootstrap and the Kept roles Job                 |
+| `kept-backup`             | `KEPT_BACKUP_PASSWORD`, `KEPT_BACKUP_S3_ACCESS_KEY_ID`, `KEPT_BACKUP_S3_SECRET_ACCESS_KEY`           | Kept restic backups to the backup-only RustFS         |
+| `digarr`                  | `DIGARR_ENCRYPTION_KEY`, `DIGARR_INITIAL_USERNAME`, `DIGARR_INITIAL_PASSWORD`                        | Digarr first admin and encrypted provider credentials |
+| `rustfs-floccus`          | `RUSTFS_ACCESS_KEY`, `RUSTFS_SECRET_KEY`                                                             | Root bootstrap for the separate Floccus RustFS        |
+
+Set the `kept-postgres-superuser` Login username to `postgres`.
+
+After RustFS is ready, create a bucket-scoped service account for Floccus. Store
+its access key and secret in a separate `floccus-s3` item. Store the Floccus
+end-to-end encryption password there too. These values are entered in browser
+clients and are not synchronized by ExternalSecrets.
 
 **That account needs read _and write_ on the vault.** Reading is the everyday case
 (`secrets:verify`, `op` lookups) and read-only access satisfies all of it, so a
@@ -119,6 +140,18 @@ Derives every referenced item and field from the ExternalSecret manifests (so it
 cannot drift from them) and checks each one against the vault. It prints labels
 only, never values, and reports missing items, mistyped or empty fields, and
 template references that nothing provides.
+
+Two rules decide what it looks at, and both exist because the obvious version
+reports problems nobody can fix:
+
+- **Enabled Kustomizations only.** An app the repo disabled keeps its manifests
+  and only loses its line in the parent `kustomization.yaml` (`slskd` today). The
+  task reads the parsed `resources:` lists, so a commented-out app is skipped and
+  its 1Password item is not reported missing.
+- **Generators count as providers.** An ExternalSecret that reads a `Password` or
+  `GithubAccessToken` generator supplies that generator's key (`password`,
+  `token`), which is what its template consumes. A generator kind missing from
+  `generator_keys` in the task is listed as not checked rather than guessed.
 
 It necessarily checks _presence_, not _validity_: an expired or revoked token
 passes. Proving a credential still works means calling the API that consumes it.
