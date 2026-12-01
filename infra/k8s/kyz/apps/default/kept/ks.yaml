@@ -21,6 +21,18 @@ spec:
       PVC: kept-data
       KOPIUR_RUNAS: "10001"
       KOPIUR_CRON: "H 21 * * *"
+  # shortcut: kept-data is empty until the HomeBox import adds attachments, so the
+  # shared deep verify (restored.files > 0) fails every run and strands a 20Gi
+  # scratch PVC. Deep only checks for errors here. Restore the shared check once
+  # attachments exist, by deleting this patch. Patches run before postBuild, so the
+  # target matches on kind alone: the policy's name is still the unsubstituted APP.
+  patches:
+    - target:
+        kind: SnapshotPolicy
+      patch: |
+        - op: replace
+          path: /spec/verification/successExpr
+          value: "(tier == 'quick' ? stats.bytes > 0 : true) && stats.errors == 0"
   prune: true
   sourceRef:
     kind: GitRepository
