@@ -34,9 +34,9 @@ spec:
   # the cluster keeps the internal answer, and the browser still reaches Kanidm on the
   # LAN.
   #
-  # short: the edge addresses are pinned, refresh them when Cloudflare rotates the
-  # record (symptom: OIDC sign-in returns 500 again), upgrade by resolving the public
-  # answer and updating this list.
+  # shortcut: the two edge addresses below are pinned, so a Cloudflare rotation breaks
+  # sign-in with a 500 until they are refreshed. Upgrade to a resolver inside the pod
+  # (a dnsConfig nameserver that answers this name publicly) if that ever happens.
   postRenderers:
     - kustomize:
         patches:

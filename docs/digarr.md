@@ -18,11 +18,18 @@ Our split DNS sends `idm.waltr.tech` to the internal Gateway, so Digarr reported
 
 The HelmRelease sets `hostAliases` on the Digarr pod through a `postRenderers` patch. A pod's `/etc/hosts` is consulted by Node's `dns.lookup`, so this pod sees the Cloudflare edge for that one name. The issuer string stays exactly what Kanidm advertises, `https://idm.waltr.tech/oauth2/openid/digarr`, and nothing else in the cluster changes. The browser still reaches Kanidm on the LAN.
 
-The trade-off is that the edge addresses are pinned. If Cloudflare rotates the record, Kanidm discovery fails and OIDC sign-in returns 500. Refresh the list, then restart the deployment:
+The trade-off is that the edge addresses are pinned. If Cloudflare rotates the record, Kanidm discovery fails and OIDC sign-in returns 500.
+
+To refresh them, print the current public answer:
 
 ```sh
 dig +short A idm.waltr.tech @1.1.1.1
 ```
+
+Then edit the `hostAliases` list in the `postRenderers` patch in
+`infra/k8s/kyz/apps/default/digarr/app/helmrelease.yaml`, one `ip:` entry per address.
+Commit it, and let Flux roll the deployment. Do not restart the pod by hand: the patch
+only reaches the pod when the HelmRelease reconciles.
 
 Password login keeps working throughout, so this never locks you out.
 
