@@ -10,6 +10,22 @@ Digarr adds music discovery and recommendations. It does not replace Navidrome o
 - The chart's NetworkPolicy permits DNS, public HTTP/HTTPS, and internal HTTPS through the `network` namespace. Configure Navidrome and Jellyfin with their internal HTTPS hostnames.
 - Kanidm OIDC is configured. The first account is bootstrapped as an admin, then linked to OIDC from **Settings → Account → OIDC / SSO**. Digarr does not link accounts by email.
 
+## Why OIDC needs a host alias
+
+Digarr refuses an OIDC issuer that resolves to a private address. There is no setting to relax it: `src/core/auth/oidc.ts` calls the SSRF guard with its default `public` policy. Only notification channels (`allowPrivateTarget`) and AI base URLs have a relaxation, and OIDC has neither. Its docs say to use a publicly resolving issuer.
+
+Our split DNS sends `idm.waltr.tech` to the internal Gateway, so Digarr reported `oidcEnabled: false` and the sign-in check failed.
+
+The HelmRelease sets `hostAliases` on the Digarr pod through a `postRenderers` patch. A pod's `/etc/hosts` is consulted by Node's `dns.lookup`, so this pod sees the Cloudflare edge for that one name. The issuer string stays exactly what Kanidm advertises, `https://idm.waltr.tech/oauth2/openid/digarr`, and nothing else in the cluster changes. The browser still reaches Kanidm on the LAN.
+
+The trade-off is that the edge addresses are pinned. If Cloudflare rotates the record, Kanidm discovery fails and OIDC sign-in returns 500. Refresh the list, then restart the deployment:
+
+```sh
+dig +short A idm.waltr.tech @1.1.1.1
+```
+
+Password login keeps working throughout, so this never locks you out.
+
 ## Credentials
 
 Nothing here needs a 1Password item. `DIGARR_ENCRYPTION_KEY` and the first admin's

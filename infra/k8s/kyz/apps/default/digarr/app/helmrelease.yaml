@@ -23,6 +23,41 @@ spec:
     remediation:
       strategy: rollback
       retries: 3
+  # Digarr refuses an OIDC issuer that resolves to a private address, and it has no
+  # setting to relax that (src/core/auth/oidc.ts calls the SSRF guard with its default
+  # `public` policy). Our split DNS sends idm.waltr.tech to the internal Gateway, so
+  # Digarr reported `oidcEnabled: false` and signing in with Kanidm never worked.
+  #
+  # A pod's /etc/hosts is consulted by Node's dns.lookup, so pinning the name to the
+  # Cloudflare edge here gives Digarr one public address to talk to while the issuer
+  # string stays exactly what Kanidm advertises. Only this pod is affected; the rest of
+  # the cluster keeps the internal answer, and the browser still reaches Kanidm on the
+  # LAN.
+  #
+  # short: the edge addresses are pinned, refresh them when Cloudflare rotates the
+  # record (symptom: OIDC sign-in returns 500 again), upgrade by resolving the public
+  # answer and updating this list.
+  postRenderers:
+    - kustomize:
+        patches:
+          - target:
+              kind: Deployment
+              name: digarr
+            patch: |
+              apiVersion: apps/v1
+              kind: Deployment
+              metadata:
+                name: digarr
+              spec:
+                template:
+                  spec:
+                    hostAliases:
+                      - ip: 104.21.22.128
+                        hostnames:
+                          - idm.waltr.tech
+                      - ip: 172.67.205.10
+                        hostnames:
+                          - idm.waltr.tech
   values:
     replicaCount: 1
     # The chart's values.yaml at tag v2.4.0 still pins the v2.3.0 image: upstream syncs
