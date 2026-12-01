@@ -41,7 +41,6 @@ resources:
   - ./forgejo/ks.yaml
   - ./navidrome/ks.yaml
   - ./audiomuse/ks.yaml
-  - ./digarr/ks.yaml
   - ./kavita/ks.yaml
   - ./audiobookshelf/ks.yaml
   - ./homebox/ks.yaml
