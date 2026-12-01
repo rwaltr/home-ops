@@ -60,6 +60,10 @@ genuinely empty instance does:
 
 Then point clients at `https://navidrome.waltr.tech` with that account.
 
+## AudioMuse-AI (enabled)
+
+The AudioMuse-AI Navidrome plugin is downloaded into `/data/plugins` by a checksum-verified init container. `ND_PLUGINS_ENABLED` and `ND_PLUGINS_AUTORELOAD` are on, and `ND_AGENTS` puts `audiomuseai` first. The plugin and core versions are pinned together and support Navidrome 0.64.2. After AudioMuse's setup wizard creates its API token, enter the in-cluster API URL and token in **Settings → Plugins → AudioMuse-AI**. See [docs/audiomuse.md](audiomuse.md) for the full setup and analysis steps.
+
 ## Scanning
 
 The real-time **watcher** is on by default and is what notices new files; the

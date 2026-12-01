@@ -24,28 +24,29 @@ references in `fnox.toml` and values in 1Password — never in git.
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **You**, by hand in 1Password               | Cloudflare, OpenRouter, Pushover, GitHub App, Reolink, Soulseek                                                                                  |
 | **Terraform**, `infra/terraform/bootstrap/` | the Tailscale operator's OAuth client, the cluster's Cloudflare DNS tokens, the MikroTik MCP server's bearer token, CLIProxyAPI's front-door key |
-| **External Secrets**, in the cluster        | Homepage's session cookie secret, FreshRSS's OIDC crypto key, and the Kept, Digarr and shared RustFS credentials — see below                     |
+| **External Secrets**, in the cluster        | Homepage's session cookie secret, FreshRSS's OIDC crypto key, and Kept, Digarr, RustFS and AudioMuse credentials — see below                     |
 
 `bootstrap` is the only project that holds `OP_SERVICE_ACCOUNT_TOKEN`, and the
 only thing in the repo that writes to 1Password. It cannot create the credential
 it authenticates as, so that one is hand-made — see `docs/tailscale.md` for the
 one-time step.
 
-## Kept, Digarr and the shared RustFS
+## Kept, Digarr, the shared RustFS and AudioMuse
 
-These three need **no 1Password items**. Every credential is generated in the
+These apps need **no 1Password items**. Every credential is generated in the
 cluster by a `Password` generator, as for Homepage and FreshRSS, because nothing
 outside the cluster has to read them at creation. `refreshInterval: "0"` on each
 ExternalSecret keeps a value from re-minting on every reconcile.
 
-| Secret                    | Generator                                           | Consumer                                                       |
-| ------------------------- | --------------------------------------------------- | -------------------------------------------------------------- |
-| `kept-db-roles`           | `kept-db-roles` (4 keys, hex)                       | Kept's four CNPG logins                                        |
-| `kept-postgres-superuser` | `kept-postgres-superuser` (hex)                     | CNPG superuser and the chart's roles Job                       |
-| `kept-keys`               | `kept-keys` (`KEPT_SECRET_KEY`, `KEPT_AUTH_SECRET`) | Kept's master key and sign-in secret                           |
-| `digarr-secrets`          | `digarr` (encryption key, first-admin password)     | Digarr                                                         |
-| `rustfs-credentials`      | `rustfs-root` (`ACCESS`, `SECRET`, hex)             | Root login of the shared RustFS                                |
-| `s3-<consumer>`           | `s3-<consumer>` (one pair per consumer)             | A consumer's keypair; `rustfs-provisioner` creates the account |
+| Secret                           | Generator                                           | Consumer                                                       |
+| -------------------------------- | --------------------------------------------------- | -------------------------------------------------------------- |
+| `kept-db-roles`                  | `kept-db-roles` (4 keys, hex)                       | Kept's four CNPG logins                                        |
+| `kept-postgres-superuser`        | `kept-postgres-superuser` (hex)                     | CNPG superuser and the chart's roles Job                       |
+| `kept-keys`                      | `kept-keys` (`KEPT_SECRET_KEY`, `KEPT_AUTH_SECRET`) | Kept's master key and sign-in secret                           |
+| `digarr-secrets`                 | `digarr` (encryption key, first-admin password)     | Digarr                                                         |
+| `rustfs-credentials`             | `rustfs-root` (`ACCESS`, `SECRET`, hex)             | Root login of the shared RustFS                                |
+| `audiomuse-postgres-credentials` | `audiomuse-postgres-password` (hex)                 | CNPG initdb owner for AudioMuse                                |
+| `s3-<consumer>`                  | `s3-<consumer>` (one pair per consumer)             | A consumer's keypair; `rustfs-provisioner` creates the account |
 
 **Export two of them once, off the cluster.** The rest are safe to lose: deleting a
 Secret mints a new one and the consumer picks it up. These two are not, because the
