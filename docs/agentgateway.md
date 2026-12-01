@@ -28,12 +28,11 @@ Everything that used to point at `litellm.default.svc.cluster.local:4000` now po
 at **8082, the unauthenticated in-cluster listener** — same trust boundary as before,
 since every one of them shared litellm's master key:
 
-| Consumer            | Model                | Env                                           |
-| ------------------- | -------------------- | --------------------------------------------- |
-| `hermes`            | local aliases        | `providers.agentgateway`                      |
-| `hermes-personal`   | `auto-work`          | authenticated 8080 / `providers.agentgateway` |
-| `homebox-companion` | `qwen3.8-omni-flash` | `HBC_LLM_API_BASE`                            |
-| `paperless`         | `intel-vl`           | `PAPERLESS_AI_LLM_ENDPOINT`                   |
+| Consumer          | Model         | Env                                           |
+| ----------------- | ------------- | --------------------------------------------- |
+| `hermes`          | local aliases | `providers.agentgateway`                      |
+| `hermes-personal` | `auto-work`   | authenticated 8080 / `providers.agentgateway` |
+| `paperless`       | `intel-vl`    | `PAPERLESS_AI_LLM_ENDPOINT`                   |
 
 8082 wants no key, so the in-cluster callers on that listener carry a placeholder
 (`unused`) rather than a Secret — the OpenAI-shaped clients refuse to run without one.
@@ -83,7 +82,7 @@ request leaves the house and whether it is billed:
 | Alias                 | Backend       | Notes                                                                  |
 | --------------------- | ------------- | ---------------------------------------------------------------------- |
 | `deepseek-v4.1-flash` | OpenRouter    | Cloud, billed. The sysadmin Hermes fallback and phone-client default.  |
-| `qwen3.8-omni-flash`  | OpenRouter    | Cloud. **Vision + audio + video.** homebox-companion's default.        |
+| `qwen3.8-omni-flash`  | OpenRouter    | Cloud. **Vision + audio + video.**                                     |
 | `gpt-5.6-luna`        | OpenRouter    | Cloud. **Vision**; 404s on a video part.                               |
 | `voyage-code-4`       | OpenRouter    | Cloud. Embeddings, 1024 dims. Not on any client's allow-list.          |
 | `nvidia-llama`        | Dan's gateway | Self-hosted `inkling-2-mini` (vLLM), 151k context. Best local pick.    |
@@ -92,8 +91,7 @@ request leaves the house and whether it is billed:
 | `gptoss-llama`        | Dan's gateway | Self-hosted `gpt-oss-20b-f16`, 114k context.                           |
 | `claude-*-5-5`        | cliproxyapi   | The paid subscription. `pi` only — see the allow-lists below.          |
 
-The two OpenRouter vision aliases exist for photo/video intake (homebox-companion and
-the walkthrough-to-CSV route). Both read image barcodes well enough to be useful but
+The two OpenRouter vision aliases exist for photo/video intake (the walkthrough-to-CSV route). Both read image barcodes well enough to be useful but
 not perfectly: on a 49-frame test, each produced one ISBN-13 whose check digit did
 **not** validate, while the same library read in a single native-video pass
 validated 3/3. Validate the check digit before trusting a barcode, and prefer a

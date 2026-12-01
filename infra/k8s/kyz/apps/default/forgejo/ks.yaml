@@ -13,7 +13,7 @@ spec:
     substitute:
       APP: forgejo
       PVC: forgejo-data
-      # Distinct hour from every other mover (see homebox/ks.yaml for why).
+      # Distinct hour from every other mover (the mover reads the live PVC, so one per hour).
       KOPIUR_CRON: "H 15 * * *"
   prune: true
   sourceRef:

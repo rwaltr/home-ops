@@ -93,8 +93,7 @@ Ping a skill explicitly with `/skill:verify-change` if the model doesn't auto-lo
 - `docs/navidrome.md` — Navidrome (Subsonic/OpenSubsonic), with the AudioMuse-AI plugin
 - `docs/audiomuse.md` — AudioMuse-AI deployment, Navidrome setup and the first analysis
 - `docs/books.md` — Kavita + Audiobookshelf over the tank `books` dataset, why acquisition is still unsolved, and the disabled slskd (Soulseek)
-- `docs/homebox.md` — legacy HomeBox deployment, retained until the Kept import is verified
-- `docs/kept.md` — Kept deployment, Kanidm sign-in, CNPG, and staged HomeBox ZIP migration
+- `docs/kept.md` — Kept deployment, Kanidm sign-in, CNPG, and the HomeBox retirement notes
 - `docs/rustfs.md` — the shared RustFS S3 backend for application data: how a consumer gets a bucket and keypair, and why it is not the backup RustFS
 - `docs/floccus.md` — Floccus browser sync, the first consumer of that RustFS
 - `docs/homepage.md` — Homepage service dashboard

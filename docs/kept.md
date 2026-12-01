@@ -1,6 +1,6 @@
 # Kept (home inventory)
 
-Kept is staged beside HomeBox for a data import. Keep HomeBox and its backups until the owner verifies the import. The chart is pinned to Kept 1.14.8.
+Kept replaced HomeBox as the home inventory. HomeBox and `homebox-companion` were removed from GitOps. The chart is pinned to Kept 1.14.8.
 
 ## Deployment
 
@@ -40,19 +40,14 @@ CNPG and the chart's roles Job apply.
 
 The chart's first install and database roles hook have not been tested against this live cluster yet. Verify the HelmRelease, CNPG cluster, `/readyz`, and the first login before importing inventory data.
 
-## Import HomeBox
+## HomeBox retirement
 
-Kept imports the HomeBox v0.26.1+ backup ZIP. HomeBox 0.27.1 is already deployed here.
+HomeBox and `homebox-companion` were removed from GitOps after the import. Flux pruned both Kustomizations.
 
-1. Test the importer with a fresh HomeBox export. In HomeBox, use **Collection → Tools → Backup & Restore → Create Backup → Download**.
-2. Upload the ZIP in Kept under **Settings → Import**. Review the import check before confirming. The ZIP carries attachments and nested locations.
-3. Verify the import report, item counts, locations, photos, documents, custom fields, purchases, and maintenance records.
-4. Before the final import, pause `homebox-companion` and stop manual edits in HomeBox. Create a fresh export and import that copy.
-5. Keep the HomeBox PVC and backup history until Kept passes the user's checks. Then retire `homebox` and `homebox-companion` in a separate GitOps change.
-
-The importer does not move HomeBox users, roles, or notification settings. It imports one collection as a Kept location. The old HomeBox MCP client also needs to be replaced with Kept's MCP endpoint after the cutover. Neither companion nor MCP is redirected automatically.
-
-Do not remove the old manifests or PVC in this deployment change. The import itself requires the running HomeBox data and a human review of the imported records.
+- The `homebox-data` PVC belongs to the HelmRelease and has no retain policy. Flux prune and Helm uninstall most likely delete it, and the `openebs-hostpath` reclaim policy is not verified. Treat the data as gone from the cluster.
+- The Kopiur snapshot objects are pruned too. The kopia repository data on `tank/backup/k8s` is not touched. Delete it by hand when the old data is no longer needed.
+- The HomeBox MCP server is gone from `.pi/mcp.json`. Kept's MCP endpoint will be exposed through agentgateway, not `.pi/mcp.json`.
+- Delete the 1Password items `homebox`, `homebox-mcp`, and `homebox-companion` by hand. Nothing in Git owns them.
 
 ## Resetting a failed first bootstrap
 
@@ -67,5 +62,3 @@ kubectl -n default delete pvc kept-postgres-1   # a leftover PVC is reused, not 
 mise run kept:seed
 flux reconcile ks kept -n default
 ```
-
-This touches no HomeBox data.
