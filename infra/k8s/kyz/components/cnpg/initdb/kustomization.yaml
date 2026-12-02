@@ -1,0 +1,29 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/component.json
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+# Opt-in: bootstrap a brand-new database with initdb instead of recovering from
+# the object store, so a new app needs no `mise run cnpg:seed` step. List it AFTER
+# cnpg/pg18 in the app's ks.yaml (patches only see resources loaded before them).
+#
+# REMOVE IT after the first base backup lands. Left on, a rebuilt cluster would
+# initdb an empty database instead of restoring. The empty-WAL-archive check
+# (restored below) refuses to archive over an existing prefix, so it cannot
+# overwrite backups, and the PostgresInitdbBootstrap alert pages if you forget.
+resources:
+  - ./prometheusrule.yaml
+patches:
+  - target:
+      group: postgresql.cnpg.io
+      kind: Cluster
+    patch: |-
+      - op: remove
+        path: /metadata/annotations/cnpg.io~1skipEmptyWalArchiveCheck
+      - op: replace
+        path: /spec/bootstrap
+        value:
+          initdb:
+            database: ${CNPG_DATABASE:=${APP}}
+            owner: ${CNPG_OWNER:=${APP}}
+      - op: remove
+        path: /spec/externalClusters
