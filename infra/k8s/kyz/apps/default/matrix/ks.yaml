@@ -1,6 +1,6 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
-# Matrix homeserver + Element Web client. Federation allow-listed to beeper.com
+# Matrix homeserver + Element Web and Sable web clients. Federation allow-listed to beeper.com
 # (MVP), added 2026-11-01 as a comms-channel demo for the self-hosted agent
 # (see docs/comms-demos.md). Tuwunel (Rust) is the lightweight, spec-compliant homeserver; it needs
 # no PostgreSQL.

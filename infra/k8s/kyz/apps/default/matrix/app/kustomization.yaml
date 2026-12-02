@@ -4,7 +4,10 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ./helmrelease.yaml
+  # Element and Sable run side by side while Sable is validated. Element is
+  # removed once the Sable sign-in flow is confirmed on the running pod.
   - ./element.yaml
+  - ./sable.yaml
   - ./kanidm-oauth2client.yaml
   - ./generator.yaml
   - ./externalsecret.yaml
@@ -13,5 +16,8 @@ configMapGenerator:
   - name: element-config
     files:
       - config.json=./element-config.json
+  - name: sable-config
+    files:
+      - config.json=./sable-config.json
 generatorOptions:
   disableNameSuffixHash: true
