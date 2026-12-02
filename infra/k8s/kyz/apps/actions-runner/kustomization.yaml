@@ -7,3 +7,4 @@ namespace: actions-runner
 resources:
   - ./namespace.yaml
   - ./forgejo-runner/ks.yaml
+  - ./forgejo-runner-build/ks.yaml
