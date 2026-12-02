@@ -12,7 +12,7 @@ spec:
           expr: max by (namespace, job) (barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{pod=~"${APP}-postgres-[0-9]+"}) > 0
           for: 1h
           labels:
-            severity: warning
+            severity: critical
           annotations:
             summary: >-
               ${APP}-postgres has a base backup but still bootstraps with initdb, so remove the cnpg/initdb component
