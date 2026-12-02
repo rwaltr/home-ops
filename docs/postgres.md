@@ -79,6 +79,26 @@ CloudNativePG's `microservice` `pg_dump` import). It takes one base backup into
 the real cluster's prefix, then deletes the seed cluster. After that, merge and
 let Flux create the real cluster from that backup.
 
+### Starting a new database with initdb
+
+Add `cnpg/initdb` after `cnpg/pg18` in the app's `ks.yaml` to skip the seed
+step. It swaps `bootstrap` to `initdb`, so the first sync creates an empty
+database. Order matters: a later patch only sees the resources loaded before it.
+
+```yaml
+components:
+  - ../../../../components/cnpg/pg18
+  - ../../../../components/cnpg/initdb
+```
+
+Remove `cnpg/initdb` once the first base backup lands. Left on, a rebuilt
+cluster starts empty instead of restoring. `PostgresInitdbBootstrap` fires
+after 1h when a backup exists and the component is still listed. The
+empty-archive check stays on, so a stale initdb cannot overwrite backups.
+
+Use `mise run cnpg:seed` instead for imports (`--import-host`) and for a
+bucket that has to be rebuilt.
+
 ### Major upgrades
 
 Don't edit `pg18` in place. Copy it to `pg19`, then change three things: the
