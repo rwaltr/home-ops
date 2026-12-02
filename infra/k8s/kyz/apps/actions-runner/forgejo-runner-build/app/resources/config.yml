@@ -1,0 +1,38 @@
+# forgejo-runner 13 config for the image-build runner. Same shape as
+# ../../forgejo-runner/app/resources/config.yml, with ONE relaxation: job
+# containers run with seccomp unconfined, so buildah can create the user
+# namespace it needs even for FROM/COPY. Docker's default seccomp profile blocks
+# unshare(CLONE_NEWUSER), and no buildah flag avoids it (tested: chroot
+# isolation, vfs storage, --userns host). Jobs are still unprivileged, keep
+# Docker's default capability set, and get no Docker socket.
+#
+# Containment comes from scope, not from this file:
+# - the runner is registered to rwaltr/televec only (see externalsecret.yaml),
+# - it advertises only the `buildah` label, which the general runner never has.
+log:
+  level: info
+  job_level: info
+
+runner:
+  # One job at a time: vfs builds copy every layer and are disk-heavy.
+  capacity: 1
+  timeout: 1h
+  shutdown_timeout: 5m
+  fetch_interval: 5s
+  labels:
+    # buildah 1.46.1, multi-arch index pinned by digest. The -immutable tag
+    # never moves; Renovate bumps tag and digest together.
+    - buildah:docker://quay.io/buildah/stable:v1.46.1-immutable@sha256:12132e724a8a5c7e6970c3fced03f3db6c8077d9afa08803df274df4cf3de846
+
+cache:
+  enabled: true
+  dir: /data/cache
+
+container:
+  network: ""
+  privileged: false
+  # The single difference from the general runner.
+  options: "--security-opt seccomp=unconfined"
+  valid_volumes: []
+  docker_host: "-"
+  force_pull: false

@@ -96,6 +96,34 @@ containers on that daemon and never see its socket.
   be unset. `MISE_SKILLS_FETCH=false` stops the helmfile/pitchfork agent-skill
   downloads, and `uv` in `.mise.toml` replaces the image's old pipx.
 
+## Image-build runner
+
+`infra/k8s/kyz/apps/actions-runner/forgejo-runner-build` is a second runner,
+`mouse-buildah`, for building container images with buildah. It is a copy of
+the general runner with three differences:
+
+- **Repo scope.** It is registered to `rwaltr/televec` only, through
+  `POST /api/v1/repos/rwaltr/televec/actions/runners`. No other repo can send it
+  jobs. Its uuid and token are in 1Password item `forgejo-runner-build`.
+- **One label.** It advertises only `buildah`, mapped to
+  `quay.io/buildah/stable`, pinned by digest. The general runner never has that
+  label, so ordinary jobs cannot land here.
+- **Seccomp unconfined for jobs.** `container.options` sets
+  `--security-opt seccomp=unconfined`. Docker's default seccomp profile blocks
+  `unshare(CLONE_NEWUSER)`, and buildah needs a user namespace even for `FROM`
+  and `COPY`. No buildah flag avoids it: chroot isolation, vfs storage and
+  `--userns host` were all tested. Jobs stay unprivileged, keep Docker's default
+  capabilities and get no Docker socket.
+
+The relaxation widens the kernel attack surface for that runner's jobs only.
+Anyone who can push a workflow to `rwaltr/televec` can use it. Today that is
+only the Owner. Revisit it if a bot gets push access to that repo. A narrower
+fix is a custom seccomp profile that adds only user-namespace
+`unshare`/`clone` to Docker's default.
+
+To add another repo, register a separate repo-scoped runner for it rather than
+widening this one to global.
+
 ## Not done yet
 
 - **Renovate** moved to Forgejo, see docs/renovate.md.
