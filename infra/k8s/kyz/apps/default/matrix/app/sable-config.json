@@ -1,0 +1,11 @@
+{
+  "homeserverList": ["matrix.waltr.tech"],
+  "defaultHomeserver": 0,
+  "allowCustomHomeservers": false,
+  "branding": {
+    "appName": "rwaltr matrix"
+  },
+  "auth": {
+    "disableRegistration": true
+  }
+}

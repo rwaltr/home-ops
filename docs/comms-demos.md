@@ -13,23 +13,27 @@ low resource limits, Kanidm SSO for people, and manually provisioned bot
 accounts. Federation is on but allow-listed to `beeper.com` only, so Beeper can
 reach the server (MVP; see the federation section below).
 
-|                | Matrix                                               |
-| -------------- | ---------------------------------------------------- |
-| Web UI         | <https://element.waltr.tech>                         |
-| API host       | <https://matrix.waltr.tech>                          |
-| Server         | Tuwunel v1.9.4 (Rust)                                |
-| Storage        | `tuwunel-data` (5Gi, RocksDB)                        |
-| Memory limit   | 512Mi                                                |
-| Human login    | Kanidm SSO via Tuwunel OIDC                          |
-| Federation     | allow-listed to `beeper.com` only                    |
-| Hermes adapter | native Matrix adapter, dashboard plus per-agent bots |
+|                | Matrix                                                                                                     |
+| -------------- | ---------------------------------------------------------------------------------------------------------- |
+| Web UI         | <https://sable.waltr.tech> (new; Element at <https://element.waltr.tech> is kept until Sable is validated) |
+| API host       | <https://matrix.waltr.tech>                                                                                |
+| Server         | Tuwunel v1.9.4 (Rust)                                                                                      |
+| Storage        | `tuwunel-data` (5Gi, RocksDB)                                                                              |
+| Memory limit   | 512Mi                                                                                                      |
+| Human login    | Kanidm SSO via Tuwunel OIDC                                                                                |
+| Federation     | allow-listed to `beeper.com` only                                                                          |
+| Hermes adapter | native Matrix adapter, dashboard plus per-agent bots                                                       |
 
 ## How it is deployed
 
-`infra/k8s/kyz/apps/default/matrix/` holds Tuwunel + Element Web. The default
-apps Kustomization includes `matrix/ks.yaml`, so Flux reconciles both services
-and the Tuwunel data PVC from Git. Human accounts are created at first Kanidm
-login; bot accounts use Tuwunel's shared-secret registration API below.
+`infra/k8s/kyz/apps/default/matrix/` holds Tuwunel plus two web clients:
+Element Web and the new Sable client. Both are internal-only (their routes sit
+on `envoy-internal`, and `k8s-gateway` resolves them for tailnet and LAN
+clients). Element is removed once the Sable sign-in flow is confirmed on the
+running pod. The default apps Kustomization includes `matrix/ks.yaml`, so Flux
+reconciles both services and the Tuwunel data PVC from Git. Human accounts are
+created at the first Kanidm login; bot accounts use Tuwunel's shared-secret
+registration API below.
 
 ## Why Matrix
 
@@ -77,7 +81,7 @@ deployed here.
 
 ## Human sign-in (Kanidm)
 
-Element talks to Tuwunel's built-in Matrix OIDC server, which delegates the
+Sable talks to Tuwunel's built-in Matrix OIDC server, which delegates the
 interactive login to Kanidm. Tuwunel's upstream-provider client is declared as a
 `KanidmOAuth2Client` named `matrix`; kaniop writes its credentials to
 `matrix-kanidm-oauth2-credentials` in `default`. The callback is
@@ -86,8 +90,10 @@ interactive login to Kanidm. Tuwunel's upstream-provider client is declared as a
 Local password login and password/token registration are disabled. Kanidm SSO
 can create Matrix users on first login; on this empty server, the first SSO user
 is granted admin privileges by Tuwunel. Matrix localparts are derived from
-Kanidm's `preferred_username` (or its email address if needed). The Element
-server picker should use `matrix.waltr.tech`, not `idm.waltr.tech`.
+Kanidm's `preferred_username` (or its email address if needed). Pin the
+homeserver picker to `matrix.waltr.tech`, not `idm.waltr.tech`. In Sable this is
+pinned in `sable-config.json`. Calls are not enabled because no LiveKit service
+exists.
 
 `TUWUNEL_SINGLE_SSO=true` is enabled because Element Classic on iOS appends the
 IdP ID to the legacy `/_matrix/client/r0/login/sso/redirect` endpoint. Tuwunel
@@ -241,7 +247,8 @@ recovery key and device handling.
 ## Verification
 
 ```bash
-kubectl -n default get helmrelease,pod,pvc,httproute | grep -E 'tuwunel|element'
+kubectl -n default get helmrelease,pod,pvc,httproute | grep -E 'tuwunel|element|sable'
 curl -sS -o /dev/null -w 'element %{http_code}\n' https://element.waltr.tech/
+curl -sS -o /dev/null -w 'sable %{http_code}\n' https://sable.waltr.tech/
 curl -fsS https://matrix.waltr.tech/_matrix/client/versions
 ```
