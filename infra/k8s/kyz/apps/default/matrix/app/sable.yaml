@@ -79,6 +79,15 @@ spec:
             port: 8080
     route:
       app:
+        annotations:
+          # Discovered by Homepage: it lists HTTPRoutes carrying this annotation
+          # and derives href from the hostname below — see docs/homepage.md.
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/name: Sable
+          gethomepage.dev/description: Matrix web client
+          gethomepage.dev/group: Comms
+          # Not in the bundled icon set, so it points at the logo the app serves.
+          gethomepage.dev/icon: https://sable.waltr.tech/icons/logo-192x192.png
         # Internal-only UI. Runs beside element.waltr.tech while Sable is
         # validated; Element is removed once the Sable sign-in flow is confirmed.
         hostnames:
