@@ -57,7 +57,7 @@ Create these 1Password items in the `home-ops` vault before merging:
 | `hermes-matrix-wife`     | `access_token`, `allowed_user`, `allowed_rooms`               | wife profile dotenv Secret   |
 
 Set each sender allowlist to the full Matrix user ID. Start with the exact user
-for that agent. Sign your wife into Element first so Kanidm creates her Matrix
+for that agent. Sign your wife into Sable first so Kanidm creates her Matrix
 account. Set `allowed_rooms` to an exact room ID. Use
 `!disabled:matrix.waltr.tech` to allow direct messages only. Hermes' adapter
 exempts direct-message rooms from the room allowlist. Replace the sentinel with
