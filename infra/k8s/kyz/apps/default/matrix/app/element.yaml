@@ -85,6 +85,14 @@ spec:
             port: 80
     route:
       app:
+        annotations:
+          # Discovered by Homepage: it lists HTTPRoutes carrying this annotation
+          # and derives href from the hostname below — see docs/homepage.md.
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/name: Element
+          gethomepage.dev/description: Matrix web client (until Sable replaces it)
+          gethomepage.dev/group: Comms
+          gethomepage.dev/icon: element.png
         hostnames:
           - element.waltr.tech
         parentRefs:

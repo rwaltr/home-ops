@@ -51,7 +51,7 @@ the same commit as the service.
 rather than where it runs — Media (Jellyfin, Navidrome, Seerr), Media Ops (Radarr,
 Sonarr, Prowlarr, Bazarr, SABnzbd, Unmanic, slskd), Smart Home (Home Assistant,
 Zigbee2MQTT, Z-Wave JS UI, ESPHome, go2rtc), Household (Radicale), Photos (Immich), Reading (FreshRSS), AI (agentgateway, Hermes), Comms
-(Matrix, Element), Monitoring (Grafana, Prometheus, Alertmanager), Tools
+(Element, Sable), Monitoring (Grafana, Prometheus, Alertmanager), Tools
 (degoog).
 
 Three of those are annotated in git but **inert**, because their apps are
