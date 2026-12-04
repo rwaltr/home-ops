@@ -88,8 +88,7 @@ spec:
           gethomepage.dev/group: Comms
           # Not in the bundled icon set, so it points at the logo the app serves.
           gethomepage.dev/icon: https://sable.waltr.tech/icons/logo-192x192.png
-        # Internal-only UI. Runs beside element.waltr.tech while Sable is
-        # validated; Element is removed once the Sable sign-in flow is confirmed.
+        # Internal-only Matrix web client, reached through envoy-internal.
         hostnames:
           - sable.waltr.tech
         parentRefs:
