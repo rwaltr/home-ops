@@ -3,9 +3,18 @@
 # Wyoming Faster Whisper (STT) — the Assist ears. HA's `wyoming` integration
 # points at tcp://wyoming-whisper.default.svc.cluster.local:10300.
 #
-# The GitHub project is rhasspy/wyoming-faster-whisper but it publishes to the
-# Docker Hub repo `rhasspy/wyoming-whisper`; the `-int8` models are CTranslate2
-# (faster-whisper) quantisations, not the original openai-whisper runtime.
+# It also serves Bazarr: `--http-port 9000` adds POST /asr and /detect-language
+# (whisper-asr-webservice subset, SRT out) in the same process, on the same loaded
+# model, so subtitles cost no second copy of Whisper. Bazarr's Whisper provider
+# endpoint is http://wyoming-whisper.default.svc.cluster.local:9000. See
+# docs/whisper-subtitles.md.
+#
+# The image is a fork, github.com/rwaltr/wyoming-faster-whisper (upstream v3.9.0 plus
+# the HTTP API), published to ghcr.io/rwaltr/wyoming-whisper by its tag workflow.
+# Bumping it means a new `v<upstream>-http.<n>` tag there, then editing the tag and
+# digest below. The upstream `rhasspy/wyoming-whisper` image has no HTTP API.
+# The `-int8` models are CTranslate2 (faster-whisper) quantisations, not the
+# original openai-whisper runtime.
 #
 # Model choice — measured on the 12-thread host against GLaDOS TTS output:
 #   base-int8   79MB   RTF 0.11-0.14
@@ -47,8 +56,8 @@ spec:
         containers:
           app:
             image:
-              repository: docker.io/rhasspy/wyoming-whisper
-              tag: 3.9.0@sha256:3cc01f646c8b149fe47b2a5e8bfaf31866e1bc18faffadb26c9b8be58cbe5703
+              repository: ghcr.io/rwaltr/wyoming-whisper
+              tag: 3.9.0-http.1@sha256:367a15b84f1a94c694dd0ffda7228cea204166fd347e75e45d4b9231be61f3e4
             # docker_run.sh already passes --uri tcp://0.0.0.0:10300,
             # --data-dir /data and --device cpu.
             args:
@@ -56,6 +65,8 @@ spec:
               - small-int8
               - --language
               - en
+              - --http-port
+              - "9000"
             env:
               TZ: America/Chicago
               PYTHONDONTWRITEBYTECODE: "1"
@@ -114,6 +125,9 @@ spec:
         ports:
           wyoming:
             port: *port
+          # Bazarr's Whisper provider. Internal only, no HTTPRoute.
+          http:
+            port: 9000
     persistence:
       data:
         type: persistentVolumeClaim
@@ -122,5 +136,7 @@ spec:
         storageClass: openebs-hostpath
         globalMounts:
           - path: /data
+      # Bazarr uploads a film's audio here before transcribing: raw 16 kHz mono
+      # s16le, ~230MB for two hours. It is deleted when the request ends.
       tmp:
         type: emptyDir
