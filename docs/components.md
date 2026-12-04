@@ -84,13 +84,13 @@ Adds a deploy-or-restore `Restore` using the `${APP}` SnapshotPolicy made by
 `kopiur/backup`. It uses the policy's latest snapshot and `target.populator`, so
 a PVC must claim the Restore through kopiur's populator mechanism. With
 `onMissingSnapshot: Continue`, the restore proceeds without a snapshot when none
-exists. The mover UID/GID defaults match the common `1000:1000` app identity.
+exists. The mover identity uses `KOPIUR_RUNAS`, the same variable as
+`kopiur/backup`, so the two cannot disagree when an app sets it once.
 
-| Variable      | Requirement/default | Meaning                          |
-| ------------- | ------------------- | -------------------------------- |
-| `APP`         | required            | Restore and SnapshotPolicy name  |
-| `KOPIUR_PUID` | `1000`              | Mover user ID                    |
-| `KOPIUR_PGID` | `1000`              | Mover group ID and pod `fsGroup` |
+| Variable       | Requirement/default | Meaning                                           |
+| -------------- | ------------------- | ------------------------------------------------- |
+| `APP`          | required            | Restore and SnapshotPolicy name                   |
+| `KOPIUR_RUNAS` | `1000`              | Mover user, group and pod `fsGroup` (as `backup`) |
 
 ```yaml
 spec:
@@ -102,8 +102,7 @@ spec:
       APP: sonarr
       PVC: sonarr
       KOPIUR_CRON: "H 7 * * *"
-      KOPIUR_PUID: "1000"
-      KOPIUR_PGID: "1000"
+      KOPIUR_RUNAS: "1000"
 ```
 
 The `Restore` resource schema was checked against kopiur's published
