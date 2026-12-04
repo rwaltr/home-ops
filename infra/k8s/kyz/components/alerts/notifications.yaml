@@ -5,7 +5,6 @@ apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Provider
 metadata:
   name: alertmanager
-  namespace: flux-system
 spec:
   type: alertmanager
   address: http://alertmanager-operated.o11y.svc.cluster.local:9093/api/v2/alerts/
@@ -15,7 +14,6 @@ apiVersion: notification.toolkit.fluxcd.io/v1
 kind: Alert
 metadata:
   name: alertmanager
-  namespace: flux-system
 spec:
   providerRef:
     name: alertmanager
