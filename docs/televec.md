@@ -85,9 +85,14 @@ Anything that no Runbook covers asks the Owner on Matrix or in the TUI.
 - **Forgejo**: a signed webhook at `televec:8080/webhook/forgejo`, plus the
   15-minute `forgejo-reconcile` Schedule. Its host is in Forgejo's
   `webhook.ALLOWED_HOST_LIST`.
-- **kritika**: `televec` is in `bots`, and kritika approves its PRs when the review
-  finds nothing at P0/P1. The PR loop then merges, with no `force_merge`, and
-  never merges a change to the Runbooks.
+- **kritika**: reviews Televec's PRs but does not approve them. `televec` is not
+  in kritika's `bots` or its `trusted-authors` expression, so every Televec PR
+  needs `@rwaltr`'s approval, and the PR loop merges after it. This is a
+  deliberate hold on televec ADR 0007 (autonomous merge). kritika's PR #1204
+  review flagged it: an approval rule keyed on the author has no path guard.
+  `approve.when` cannot read changed paths, and Forgejo protected-file patterns
+  would also block Renovate. Revisit with a guard that holds outside the agent
+  before adding `televec` to `bots`.
 
 ### One-time Forgejo setup (after the pod is up)
 
