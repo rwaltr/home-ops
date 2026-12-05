@@ -46,7 +46,7 @@ spec:
           webhookSecret: { env: FORGEJO_WEBHOOK_SECRET }
           # Forgejo marks no account as a bot; without this, Renovate's PRs
           # count as a person's and `pr.bot` below is never true.
-          bots: [renovate]
+          bots: [renovate, televec]
       providers:
         # agentgateway's unauthenticated in-cluster listener (8082): no key to
         # mint or leak, and the gateway holds every upstream credential. kritika
@@ -77,7 +77,7 @@ spec:
         approve:
           when:
             - name: trusted-authors
-              expr: (pr.bot && pr.author == "renovate") || pr.author == "rwaltr"
+              expr: (pr.bot && (pr.author == "renovate" || pr.author == "televec")) || pr.author == "rwaltr"
       # Similar-code index: what bjw-s runs. Changing model/dims drops every index.
       embedding:
         model: agentgateway/voyage-code-4

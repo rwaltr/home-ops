@@ -1,0 +1,33 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/networking.k8s.io/networkpolicy_v1.json
+# The webhook listener (8080) takes two callers only: Forgejo (HMAC-signed
+# deliveries) and Alertmanager. The Alertmanager route has no request
+# authentication in Televec, so this policy is its only caller check. Not routed
+# through envoy at all.
+#
+# Ingress only. Egress stays open: Televec reaches the API server, agentgateway,
+# Forgejo, VictoriaLogs, Matrix and OpenRouter, and runs git and mise.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: televec
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: televec
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: forgejo
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: o11y
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: alertmanager
+      ports:
+        - protocol: TCP
+          port: 8080

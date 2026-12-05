@@ -157,8 +157,9 @@ spec:
         # resolves to the envoy-internal VIP — a private address that both of
         # these refuse by default. Named hosts only, never `*` or `private`:
         # every repo admin can point a webhook anywhere this list allows.
+        # Televec (docs/televec.md) takes webhooks on its in-cluster Service.
         webhook:
-          ALLOWED_HOST_LIST: external,kritika.waltr.tech,renovate.waltr.tech
+          ALLOWED_HOST_LIST: external,kritika.waltr.tech,renovate.waltr.tech,televec.default.svc.cluster.local
         # Forgejo fetches an Authorized Integration issuer's discovery doc and
         # keys. An allowed domain skips the private-address check.
         authorized_integration:
