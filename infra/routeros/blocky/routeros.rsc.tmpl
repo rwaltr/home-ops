@@ -1,0 +1,92 @@
+# Router-local Blocky DNS. Generated/applied by `mise run routeros:dns-apply`.
+# The task replaces @STORAGE_ROOT@ with a validated external-storage path.
+:local storage "@STORAGE_ROOT@"
+:local configDir ($storage . "/config")
+:local rootDir ($storage . "/root")
+:local tmpDir ($storage . "/tmp")
+:local bridgeName "br-blocky"
+:local vethName "veth-blocky"
+:local bridgeIP "172.31.53.1/29"
+:local dohList "blocky-doh"
+
+# Isolated container network; the router's DNS proxy reaches Blocky over this link.
+:local bridgeId [/interface/bridge/find where name=$bridgeName]
+:if ([:len $bridgeId] = 0) do={
+    /interface/bridge/add name=$bridgeName protocol-mode=none comment="Router-local Blocky DNS"
+} else={
+    :if ([/interface/bridge/get $bridgeId protocol-mode] != "none") do={ :error "br-blocky exists with unexpected protocol-mode" }
+}
+
+:local vethId [/interface/veth/find where name=$vethName]
+:if ([:len $vethId] = 0) do={
+    /interface/veth/add name=$vethName address=172.31.53.2/29 gateway=172.31.53.1 comment="Router-local Blocky DNS"
+} else={
+    :if ([/interface/veth/get $vethId address] != "172.31.53.2/29") do={ :error "veth-blocky exists with unexpected address" }
+    :if ([/interface/veth/get $vethId gateway] != "172.31.53.1") do={ :error "veth-blocky exists with unexpected gateway" }
+}
+
+:local bridgePortId [/interface/bridge/port/find where interface=$vethName]
+:if ([:len $bridgePortId] = 0) do={
+    /interface/bridge/port/add bridge=$bridgeName interface=$vethName comment="Router-local Blocky DNS"
+} else={
+    :if ([/interface/bridge/port/get $bridgePortId bridge] != $bridgeName) do={ :error "veth-blocky is attached to another bridge" }
+}
+
+:local bridgeAddressId [/ip/address/find where interface=$bridgeName]
+:if ([:len $bridgeAddressId] = 0) do={
+    /ip/address/add address=$bridgeIP interface=$bridgeName comment="Router-local Blocky DNS"
+} else={
+    :if ([/ip/address/get $bridgeAddressId address] != $bridgeIP) do={ :error "br-blocky has an unexpected IP address" }
+}
+
+# Restrict container egress to Quad9's DoH endpoints. The existing WAN
+# masquerade rule supplies NAT; this accept must precede the forward default deny.
+:if ([:len [/ip/firewall/address-list/find where list=$dohList and address="9.9.9.9"]] = 0) do={
+    /ip/firewall/address-list/add list=$dohList address=9.9.9.9 comment="Blocky Quad9 DoH"
+}
+:if ([:len [/ip/firewall/address-list/find where list=$dohList and address="149.112.112.112"]] = 0) do={
+    /ip/firewall/address-list/add list=$dohList address=149.112.112.112 comment="Blocky Quad9 DoH"
+}
+:local defaultDenyId [/ip/firewall/filter/find where comment="any -> any: default deny, undefined pairs"]
+:if ([:len $defaultDenyId] = 0) do={ :error "expected forward default-deny rule was not found" }
+:local egressRuleId [/ip/firewall/filter/find where comment="blocky: outbound Quad9 DoH"]
+:if ([:len $egressRuleId] = 0) do={
+    /ip/firewall/filter/add chain=forward action=accept in-interface=$vethName out-interface-list=WAN protocol=tcp dst-port=443 dst-address-list=$dohList comment="blocky: outbound Quad9 DoH" place-before=$defaultDenyId
+} else={
+    :if ([/ip/firewall/filter/get $egressRuleId in-interface] != $vethName) do={ :error "Blocky egress rule has unexpected in-interface" }
+    :if ([/ip/firewall/filter/get $egressRuleId out-interface-list] != "WAN") do={ :error "Blocky egress rule has unexpected out-interface-list" }
+}
+
+# Mount the Git-managed Blocky config; image/root/temp data stays on USB storage.
+:local mountId [/container/mounts/find where name="blocky-config"]
+:if ([:len $mountId] = 0) do={
+    /container/mounts/add name=blocky-config src=$configDir dst=/app
+} else={
+    :if ([/container/mounts/get $mountId src] != $configDir) do={ :error "blocky-config mount has unexpected source" }
+    :if ([/container/mounts/get $mountId dst] != "/app") do={ :error "blocky-config mount has unexpected destination" }
+}
+
+/container/config/set registry-url=https://ghcr.io tmpdir=$tmpDir
+:local containerId [/container/find where name="blocky"]
+:if ([:len $containerId] = 0) do={
+    /container/add name=blocky remote-image=ghcr.io/0xerr0r/blocky:v0.36.0 interface=$vethName root-dir=$rootDir mounts=blocky-config dns=9.9.9.9 logging=yes start-on-boot=yes memory-high=67108864 memory-max=134217728 comment="Filtered public DNS; config in Git"
+} else={
+    :if ([/container/get $containerId remote-image] != "ghcr.io/0xerr0r/blocky:v0.36.0") do={ :error "Blocky container exists with unexpected image; inspect before changing it" }
+    :if ([/container/get $containerId interface] != $vethName) do={ :error "Blocky container exists with unexpected interface" }
+    :if ([/container/get $containerId root-dir] != $rootDir) do={ :error "Blocky container exists with unexpected root-dir" }
+}
+:set containerId [/container/find where name="blocky"]
+:if ([/container/get $containerId status] != "running") do={ /container/start $containerId }
+
+# Preserve the current plain-DNS fallback order; if Blocky is down, those
+# resolvers can answer AAAA and the filter is bypassed. Static FWD entries such
+# as waltr.tech take precedence and remain pointed directly at k8s-gateway.
+/ip/dns/set servers=172.31.53.2,9.9.9.9,149.112.112.10,1.1.1.1,1.0.0.1
+
+# The untrusted scope currently advertises public DNS directly. Point it at the
+# router too, so all DHCP VLANs use the same filter (DoH remains client-bypassable).
+:local untrustedNetworkId [/ip/dhcp-server/network/find where address="10.60.0.0/24"]
+:if ([:len $untrustedNetworkId] = 0) do={ :error "expected untrusted DHCP network 10.60.0.0/24 was not found" }
+:if ([/ip/dhcp-server/network/get $untrustedNetworkId dns-server] != "10.60.0.1") do={
+    /ip/dhcp-server/network/set $untrustedNetworkId dns-server=10.60.0.1
+}

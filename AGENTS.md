@@ -62,7 +62,9 @@ It manages:
 1. **Secrets**: NEVER commit plaintext secrets. Use fnox / 1Password. If you need
    a credential, remind the user to add it to 1Password rather than pasting it.
 2. **Host config → Flatcar**: all host configuration goes in `infra/flatcar/`.
-3. **Services in k0s**: do NOT add host-level containers/quadlets; workloads run in the cluster.
+3. **Services in k0s**: workloads run in the cluster. The only approved host-level
+   container exception is the router-local Blocky DNS filter, documented in
+   `docs/blocky-dns.md`; do not add other host containers/quadlets.
 4. **Test infrastructure changes in a VM**: `mise run flatcar:bootstrap <host>`.
 5. **Use mise tasks**, not raw commands — check `.mise/tasks/` first (`mise tasks`).
 6. **IaC**: use the `mise run tf:*` tasks. `plan` before `apply`.
@@ -83,9 +85,10 @@ Ping a skill explicitly with `/skill:verify-change` if the model doesn't auto-lo
 - `docs/jellyfin-metadata.md`, `docs/jellyfin-direct-play.md`, `docs/jellyfin-language-filtering.md`
 - `docs/agentgateway.md` — the LLM door: OpenRouter chat, self-hosted aliases, subscription models, MCP multiplex (replaced litellm 2026-11-18)
 - `docs/tailscale.md` — Tailnet: Terraform-owned policy/DNS/settings, the Kubernetes operator credential, and the manual bootstrap step
+- `docs/blocky-dns.md` — Router-local Blocky DNS filtering, RouterOS apply
+  prerequisites, failure behavior, and rollback
 - `docs/secrets.md` — 1Password → External Secrets: who writes what, `mise run secrets:verify`, and the staged Cloudflare DNS token switch
-- `docs/logging.md` — VictoriaLogs log pipeline: container stdout, host journald, Kubernetes events, router/AP syslog; retention and troubleshooting
-- `docs/tracing.md` — Grafana Tempo, OTLP trace sources, Explore/Drilldown, retention, and log correlation
+- `docs/logging.md` — decommissioned 2026-11-07 (VictoriaLogs + Fluent Bit removed)
 - `docs/alerting.md` — Alertmanager routing (pushover, blackholes, silences)
 - `docs/mosquitto.md` — MQTT broker + HA discovery
 - `docs/calendar.md` — Radicale + CalDAV / Remind feed
@@ -108,7 +111,8 @@ Ping a skill explicitly with `/skill:verify-change` if the model doesn't auto-lo
 ## 🔍 Common Tasks
 
 - **Adding a new service**: add to the Flux GitOps layout under `infra/k8s/kyz/apps/`.
-  See the service docs under `docs/`.
+  See the service docs under `docs/`. RouterOS's approved Blocky DNS exception
+  is managed with `mise run routeros:dns-apply`; follow `docs/blocky-dns.md`.
 - **Checking the cluster's secrets exist**: `mise run secrets:verify` walks every
   ExternalSecret and checks each 1Password item/field it references (labels only,
   never values). It reads the manifests, so it cannot drift from them. It does not

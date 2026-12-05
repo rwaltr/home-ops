@@ -1,7 +1,8 @@
 # RouterOS hand-managed config (gateway-132l · MikroTik RB5009UG+S+)
 
-Everything here is applied by hand and documented for reproducibility.
-The cluster side of this peering lives in
+RouterOS remains hand-managed except for the reviewed Blocky DNS deployment
+(`mise run routeros:dns-apply`; see `docs/blocky-dns.md`). The cluster side of
+this peering lives in
 `infra/k8s/kyz/apps/kube-system/cilium/app/networking.yaml`.
 
 ## BGP: accept Cilium LB VIPs from mouse
@@ -36,6 +37,18 @@ explicit input allow (LAN's v6 router chain only opens DHCP/DNS/NTP):
 add action=accept chain=input comment="mouse -> router: BGP v6 (k8s)" \
     protocol=tcp dst-port=179 src-address=fdad:207a:f1ab:10::10
 ```
+
+## Router-local Blocky DNS filter
+
+Blocky is the only approved router-local container. Clients continue to use
+RouterOS DNS; Blocky handles public lookups only. The task preserves these
+`mouse` records and the `waltr.tech` FWD entries below. It changes the untrusted
+DHCP scope from public DNS servers to the router, adds an isolated container
+bridge with Quad9-DoH-only egress, and keeps the existing public DNS servers as
+plain, unfiltered fallback. See `docs/blocky-dns.md` for its outage model,
+required USB storage/HTTPS REST identity, Git-managed config, verification, and
+rollback. No RouterOS change is applied by the task until a human runs its
+confirmation-gated command.
 
 ## Static DNS: mouse
 

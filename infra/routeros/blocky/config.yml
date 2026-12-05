@@ -1,0 +1,20 @@
+---
+# RouterOS forwards non-local DNS here. Keep local names in RouterOS and
+# waltr.tech in k8s-gateway; do not duplicate either in Blocky.
+bootstrapDns:
+  - upstream: https://dns.quad9.net/dns-query
+    ips:
+      - 9.9.9.9
+      - 149.112.112.112
+upstreams:
+  strategy: strict
+  groups:
+    default:
+      - https://dns.quad9.net/dns-query
+filtering:
+  queryTypes:
+    - AAAA
+queryLog:
+  type: none
+log:
+  privacy: true

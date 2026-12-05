@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+#MISE description="Apply the Router-local Blocky DNS config (production router)"
+#MISE confirm="Apply Blocky DNS and RouterOS changes to the production router?"
+#USAGE arg "<url>" help="HTTPS REST base URL matching the RouterOS certificate (e.g. https://10.10.0.1)"
+#USAGE arg "<ca_file>" help="Trusted CA PEM file for the RouterOS HTTPS certificate"
+#USAGE arg "<storage_root>" help="Path beneath the mounted USB volume (e.g. usb1-part1/containers/blocky)"
+
+set -euo pipefail
+source "${MISE_PROJECT_ROOT}/.mise/lib/common.sh"
+
+URL="${usage_url?}"
+CA_FILE="${usage_ca_file?}"
+STORAGE_ROOT="${usage_storage_root?}"
+CONFIG_FILE="${MISE_PROJECT_ROOT}/infra/routeros/blocky/config.yml"
+RSC_TEMPLATE="${MISE_PROJECT_ROOT}/infra/routeros/blocky/routeros.rsc.tmpl"
+
+for cmd in curl fnox jq scp ssh sed; do
+    command -v "${cmd}" >/dev/null || die "${cmd} not found on PATH"
+done
+[[ -r "${CA_FILE}" ]] || die "RouterOS CA file is not readable: ${CA_FILE}"
+[[ -r "${CONFIG_FILE}" && -r "${RSC_TEMPLATE}" ]] || die "Blocky config or RouterOS template is missing"
+
+# Keep the endpoint and remote paths intentionally narrow: all interpolated
+# values go into RouterOS script/CLI syntax and must not add commands.
+[[ "${URL}" =~ ^https://([A-Za-z0-9.-]+)(:([0-9]+))?$ ]] \
+    || die "URL must be https://hostname[:port] with no path or credentials"
+ROUTER_HOST="${BASH_REMATCH[1]}"
+SSH_PORT=22
+[[ "${STORAGE_ROOT}" =~ ^[A-Za-z0-9][A-Za-z0-9._/-]*$ ]] \
+    || die "storage_root may contain only letters, digits, dot, underscore, dash, and slash"
+[[ "${STORAGE_ROOT}" != *..* && "${STORAGE_ROOT}" != */ && "${STORAGE_ROOT}" != *//* ]] \
+    || die "storage_root must be a normalized relative RouterOS path"
+[[ "${STORAGE_ROOT}" == */* ]] || die "storage_root must be under a mounted external volume"
+VOLUME="${STORAGE_ROOT%%/*}"
+
+# REST user and SSH key are separate authentication mechanisms. The same
+# dedicated RouterOS user is authorized for both; the API password never enters
+# the command line or the repository.
+ROUTER_USER="$(fnox get MIKROTIK_DNS_USER)" || die "could not resolve MIKROTIK_DNS_USER from fnox"
+ROUTER_PASSWORD="$(fnox get MIKROTIK_DNS_PASSWORD)" || die "could not resolve MIKROTIK_DNS_PASSWORD from fnox"
+[[ "${ROUTER_USER}" =~ ^[A-Za-z0-9._-]+$ ]] || die "MIKROTIK_DNS_USER must be a simple RouterOS username"
+[[ "${ROUTER_PASSWORD}" =~ ^[A-Za-z0-9._-]+$ ]] || die "MIKROTIK_DNS_PASSWORD must use the documented alphanumeric-safe alphabet"
+SSH_KEY="${MIKROTIK_DNS_SSH_KEY:-${HOME}/.ssh/id_ed25519}"
+[[ -r "${SSH_KEY}" ]] || die "SSH private key is not readable: ${SSH_KEY}"
+
+TMP_DIR="$(mktemp -d)"
+NETRC="${TMP_DIR}/netrc"
+RSC="${TMP_DIR}/routeros.rsc"
+trap 'rm -rf "${TMP_DIR}"; unset ROUTER_PASSWORD' EXIT
+chmod 700 "${TMP_DIR}"
+printf 'machine %s login %s password %s\n' "${ROUTER_HOST}" "${ROUTER_USER}" "${ROUTER_PASSWORD}" >"${NETRC}"
+chmod 600 "${NETRC}"
+unset ROUTER_PASSWORD
+
+rest_get() {
+    curl --silent --show-error --fail --cacert "${CA_FILE}" --netrc-file "${NETRC}" \
+        "${URL}/rest/$1"
+}
+rest_post() {
+    local path="$1" body="$2"
+    curl --silent --show-error --fail --cacert "${CA_FILE}" --netrc-file "${NETRC}" \
+        -H 'Content-Type: application/json' -X POST --data-binary "${body}" "${URL}/rest/${path}"
+}
+
+log "Checking HTTPS REST identity and RouterOS prerequisites"
+resource="$(rest_get system/resource)" || die "HTTPS REST request failed; check certificate, URL, and dedicated REST credentials"
+ros_version="$(jq -r '.[0].version // empty' <<<"${resource}")"
+[[ -n "${ros_version}" ]] || die "RouterOS REST did not return a system version"
+log "RouterOS ${ros_version} at ${ROUTER_HOST}"
+
+service="$(rest_get ip/service)" || die "could not read RouterOS services"
+jq -e 'any(.[]; .name == "www-ssl" and (.disabled == false or .disabled == "false"))' <<<"${service}" >/dev/null \
+    || die "www-ssl is not enabled; do not use the plaintext www REST service"
+
+# Device mode and storage are checked over the already verified SSH host key.
+SSH_OPTS=(-i "${SSH_KEY}" -p "${SSH_PORT}" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=5)
+SCP_OPTS=(-i "${SSH_KEY}" -P "${SSH_PORT}" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=5)
+mode="$(ssh "${SSH_OPTS[@]}" "${ROUTER_USER}@${ROUTER_HOST}" '/system/device-mode/print')" \
+    || die "SSH key authentication failed; authorize this key for the dedicated RouterOS user"
+grep -Eq 'container:[[:space:]]+yes' <<<"${mode}" \
+    || die "RouterOS container device-mode is not enabled; enable it manually with physical access"
+files="$(ssh "${SSH_OPTS[@]}" "${ROUTER_USER}@${ROUTER_HOST}" '/file/print')" \
+    || die "could not list RouterOS storage"
+grep -Fq "name=${VOLUME} type=directory" <<<"${files}" \
+    || die "external storage volume '${VOLUME}' is not mounted; attach/format the USB drive before deploying"
+
+# The RSC contains only the explicit Blocky topology and deterministic router
+# settings. The storage argument is validated above before substitution.
+sed "s|@STORAGE_ROOT@|${STORAGE_ROOT}|g" "${RSC_TEMPLATE}" >"${RSC}"
+
+# RouterOS must already have the parent mount; create only directories below it.
+prepare_script=""
+IFS=/ read -r -a storage_parts <<<"${STORAGE_ROOT}"
+path="${storage_parts[0]}"
+for ((i = 1; i < ${#storage_parts[@]}; i++)); do
+    path+="/${storage_parts[i]}"
+    printf -v prepare_block ':if ([:len [/file find where name="%s"]] = 0) do={ /file make-directory name="%s" }\n' "${path}" "${path}"
+    prepare_script+="${prepare_block}"
+done
+for path in "${STORAGE_ROOT}/config" "${STORAGE_ROOT}/root" "${STORAGE_ROOT}/tmp"; do
+    printf -v prepare_block ':if ([:len [/file find where name="%s"]] = 0) do={ /file make-directory name="%s" }\n' "${path}" "${path}"
+    prepare_script+="${prepare_block}"
+done
+prepare_json="$(jq -cn --arg script "${prepare_script}" '{script:$script}')"
+rest_post execute "${prepare_json}" >/dev/null \
+    || die "could not prepare Blocky directories on the external volume"
+
+log "Uploading versioned Blocky config and RouterOS script over SCP"
+scp "${SCP_OPTS[@]}" -- "${CONFIG_FILE}" "${ROUTER_USER}@${ROUTER_HOST}:${STORAGE_ROOT}/config/config.yml"
+scp "${SCP_OPTS[@]}" -- "${RSC}" "${ROUTER_USER}@${ROUTER_HOST}:${STORAGE_ROOT}/config/routeros.rsc"
+
+log "Importing RouterOS script via HTTPS REST"
+apply_script="/import file-name=${STORAGE_ROOT}/config/routeros.rsc"
+apply_json="$(jq -cn --arg script "${apply_script}" '{script:$script}')"
+result="$(rest_post execute "${apply_json}")" || die "RouterOS import failed; inspect the router log and current state before retrying"
+log "RouterOS execute response: $(jq -c '.' <<<"${result}")"
+
+# Verify the important postconditions. A failed verification is reported rather
+# than automatically replaying a partially completed router configuration.
+dns="$(rest_get ip/dns)" || die "could not read back RouterOS DNS settings"
+jq -e '.[0].servers == "172.31.53.2,9.9.9.9,149.112.112.10,1.1.1.1,1.0.0.1"' <<<"${dns}" >/dev/null \
+    || die "RouterOS DNS upstreams do not match the intended Blocky-first fallback order"
+containers="$(rest_get container)" || die "could not read back RouterOS containers"
+jq -e 'any(.[]; .name == "blocky")' <<<"${containers}" >/dev/null \
+    || die "Blocky container was not found after import; inspect RouterOS container status before retrying"
+
+log "Blocky deployment script imported and basic postconditions verified."
+log "Inspect /container/print and query the router for A/AAAA before considering the deployment healthy."
