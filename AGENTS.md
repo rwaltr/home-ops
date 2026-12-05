@@ -103,7 +103,8 @@ Ping a skill explicitly with `/skill:verify-change` if the model doesn't auto-lo
 - `docs/kritika.md` — kritika AI PR reviewer on Forgejo: JWT authorized integrations (why Forgejo is on 17), the two-step install, egress allow-list
 - `docs/postgres.md` — CloudNativePG: one cluster per app (components/cnpg/pg18), Barman backups to RustFS, `mise run cnpg:seed`, restores and major upgrades
 - `docs/renovate.md` — Renovate on Forgejo via renovate-operator: bot token, App-minted github.com token, PR automerge through lint + kritika approval
-- `docs/hermes-agent.md` — Hermes agent
+- `docs/hermes-agent.md` — Hermes agent (Teletran), being replaced by Televec
+- `docs/televec.md` — Televec sysadmin agent: deployment, credentials, TUI, cutover from Hermes
 - `docs/comms-demos.md` — Matrix comms-channel demo (internal-only; agent not wired in)
 - `docs/beancount-stack.md` — Beancount v3 + Fava (ledger UI, internal-only; example ledger, real data TBD)
 - TODOs: `git grep "TODO:"`

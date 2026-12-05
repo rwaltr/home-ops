@@ -36,6 +36,7 @@ resources:
   - ./degoog/ks.yaml
   - ./hermes/ks.yaml
   - ./hermes-personal/ks.yaml
+  - ./televec/ks.yaml
   - ./radicale/ks.yaml
   - ./freshrss/ks.yaml
   - ./forgejo/ks.yaml

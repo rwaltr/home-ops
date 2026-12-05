@@ -1,0 +1,192 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+# Televec: the in-cluster sysadmin agent that replaces Teletran (Hermes).
+# Source and design live in git.waltr.tech/rwaltr/televec (SPEC.md, ADRs); this
+# file is only the deployment. See docs/televec.md.
+#
+# One container, one durable SQLite Session on the PVC. The image carries its own
+# tools (kubectl, flux, jq, git, mise), so there are no tool-download init
+# containers. The TUI attaches through the unix socket on the PVC:
+#   kubectl -n default exec -it deploy/televec -- televec tui
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: televec
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: televec
+  interval: 1h
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      strategy: rollback
+      retries: 3
+  values:
+    serviceAccount:
+      # Default tier: the Hermes RBAC copied unchanged (rbac.yaml).
+      televec:
+        enabled: true
+        forceRename: televec
+      # Break-glass tier. The pod never runs as this account. A projected
+      # serviceAccountToken always belongs to the pod's own account, so this one
+      # uses a static token Secret. It reaches the pod only as a file that the
+      # `breakglass` tool passes with --kubeconfig, after the Runbook gate
+      # (ADR 0003: policy, not a boundary). Rotate by deleting the Secret.
+      televec-breakglass:
+        enabled: true
+        forceRename: televec-breakglass
+        automountServiceAccountToken: false
+        staticToken: true
+    controllers:
+      televec:
+        # One pod: one SQLite Session, one Matrix crypto store.
+        strategy: Recreate
+        serviceAccount:
+          identifier: televec
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: git.waltr.tech/rwaltr/televec
+              tag: sha-d8f9df28b3f079070e0f01e598e6dc36cd9e08b2@sha256:9b705433d860aee8817450c06d0f7c6caf68e562943bdf6e5d47fe750c9d27d3
+              # Forgejo outage: a restart reuses the cached image (ADR 0004).
+              pullPolicy: IfNotPresent
+            args:
+              - daemon
+            env:
+              TZ: America/Chicago
+              TELEVEC_DATA_DIR: /data
+              TELEVEC_SCHEDULE_FILE: /config/schedules.json
+              TELEVEC_RUNBOOK_FILE: /config/runbooks.json
+              TELEVEC_BREAKGLASS_KUBECONFIG: /breakglass/kubeconfig
+              TELEVEC_WEBHOOK_HOST: 0.0.0.0
+              TELEVEC_WEBHOOK_PORT: &port 8080
+              HOME: /data/home
+              # Models: agentgateway's unauthenticated in-cluster listener first,
+              # OpenRouter direct second (the daemon's own failover, ADR 0006).
+              # auto-work: Luna on the OpenCode Go plan, then Luna on OpenRouter.
+              # 8082 wants no key; the client still refuses an empty one.
+              AGENTGATEWAY_BASE_URL: http://agentgateway.default.svc.cluster.local:8082/v1
+              AGENTGATEWAY_API_KEY: unused
+              AGENTGATEWAY_MODEL_ID: auto-work
+              AGENTGATEWAY_PROBE_URL: http://agentgateway.default.svc.cluster.local:8082/v1/models
+              OPENROUTER_BASE_URL: https://openrouter.ai/api/v1
+              OPENROUTER_MODEL_ID: openai/gpt-6-luna
+              VICTORIALOGS_URL: http://victoria-logs.o11y.svc.cluster.local:9428
+              # Forgejo: in-cluster API for the PR loop and reconcile.
+              FORGEJO_URL: http://forgejo-http.default.svc.cluster.local:3000
+              FORGEJO_OWNER_LOGIN: rwaltr
+              FORGEJO_BOT_LOGIN: televec
+              FORGEJO_KRITIKA_LOGIN: kritika
+              ALERTMANAGER_WEBHOOK_ENABLED: "true"
+              # Matrix: E2EE bot. Crypto store lives on the PVC (/data/matrix).
+              MATRIX_HOMESERVER_URL: https://matrix.waltr.tech
+              MATRIX_BOT_USER_ID: "@televec:matrix.waltr.tech"
+              MATRIX_OWNER_IDS: "@rwaltr:matrix.waltr.tech"
+              MISE_TRUSTED_CONFIG_PATHS: /data/workspace
+            envFrom:
+              - secretRef:
+                  name: televec-secret
+            probes:
+              # `televec status` round-trips the TUI socket, so it fails if the
+              # daemon is wedged, not only if the process is gone.
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  exec:
+                    command: [televec, status]
+                  periodSeconds: 30
+                  timeoutSeconds: 10
+                  failureThreshold: 5
+              readiness:
+                enabled: false
+              startup:
+                <<: *probe
+                spec:
+                  exec:
+                    command: [televec, status]
+                  periodSeconds: 5
+                  timeoutSeconds: 10
+                  failureThreshold: 60
+            resources:
+              requests:
+                cpu: 50m
+                memory: 256Mi
+              limits:
+                memory: 2Gi
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+    defaultPodOptions:
+      imagePullSecrets:
+        - name: televec-pull
+      # The default-tier kubeconfig is the in-cluster token: kubectl and flux
+      # find it without a KUBECONFIG.
+      automountServiceAccountToken: true
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+    service:
+      app:
+        controller: televec
+        ports:
+          http:
+            port: *port
+    persistence:
+      # Session SQLite, Matrix crypto store (holds the device keys, no
+      # passphrase), mise runtime installs, the repo checkouts. Backed up by
+      # kopiur (ks.yaml). Losing it loses Case history and the Matrix device.
+      data:
+        type: persistentVolumeClaim
+        accessMode: ReadWriteOnce
+        size: 10Gi
+        storageClass: openebs-hostpath
+        forceRename: televec-data
+        globalMounts:
+          - path: /data
+      config:
+        type: configMap
+        name: televec-config
+        globalMounts:
+          - path: /config
+            readOnly: true
+      # Break-glass kubeconfig + the televec-breakglass static token and CA.
+      breakglass:
+        type: custom
+        volumeSpec:
+          projected:
+            sources:
+              - configMap:
+                  name: televec-config
+                  items:
+                    - key: breakglass-kubeconfig
+                      path: kubeconfig
+              - secret:
+                  name: televec-televec-breakglass-sa-token
+                  items:
+                    - key: token
+                      path: token
+                    - key: ca.crt
+                      path: ca.crt
+        globalMounts:
+          - path: /breakglass
+            readOnly: true
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp

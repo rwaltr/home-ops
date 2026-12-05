@@ -1,0 +1,20 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./externalsecret.yaml
+  - ./helmrelease.yaml
+  - ./network-policy.yaml
+  - ./ocirepository.yaml
+  - ./rbac.yaml
+# Schedules and Runbooks are validated by the daemon on load. A Runbook file that
+# fails to parse matches nothing, so every break-glass request asks the Owner.
+configMapGenerator:
+  - name: televec-config
+    files:
+      - schedules.json=./resources/schedules.json
+      - runbooks.json=./resources/runbooks.json
+      - breakglass-kubeconfig=./resources/breakglass-kubeconfig.yaml
+generatorOptions:
+  disableNameSuffixHash: true
