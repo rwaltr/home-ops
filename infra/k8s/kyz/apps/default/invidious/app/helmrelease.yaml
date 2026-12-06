@@ -75,7 +75,7 @@ spec:
                 custom: true
                 spec:
                   httpGet:
-                    path: /api/v1/stats
+                    path: /
                     port: &port 3000
                   periodSeconds: 30
                   timeoutSeconds: 5
