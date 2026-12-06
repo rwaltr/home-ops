@@ -7,28 +7,19 @@
 # current TypeScript and compares it with what is committed.
 set -euo pipefail
 
+source "${MISE_PROJECT_ROOT}/.mise/lib/tf-render.sh"
+
 cd "${MISE_PROJECT_ROOT}/infra/cdktn"
 
 fresh=$(mktemp -d)
-trap 'rm -rf "${fresh}"' EXIT
+diff_out=$(mktemp)
+trap 'rm -rf "${fresh}" "${diff_out}"' EXIT
 
-for stack in cdktf.out/stacks/*/; do
-  name=$(basename "${stack}")
-  mkdir -p "${fresh}/${name}"
-  cp "${stack}cdk.tf.json" "${fresh}/${name}/cdk.tf.json"
-  # Same final-newline fix as tf:render, or every compare would differ.
-  if [ "$(tail -c1 "${fresh}/${name}/cdk.tf.json" | od -An -c | tr -d ' ')" != '\n' ]; then
-    printf '\n' >>"${fresh}/${name}/cdk.tf.json"
-  fi
-  if [ -d "${stack}assets" ]; then
-    mkdir -p "${fresh}/${name}/assets"
-    cp -a "${stack}assets/." "${fresh}/${name}/assets"
-  fi
-done
+render_stacks "${fresh}"
 
-if ! diff -r "${fresh}" rendered >/tmp/render-check.diff 2>&1; then
+if ! diff -r "${fresh}" rendered >"${diff_out}" 2>&1; then
   echo "rendered/ is stale. Run mise run tf:render, then commit rendered/." >&2
-  head -40 /tmp/render-check.diff >&2
+  head -40 "${diff_out}" >&2
   exit 1
 fi
 echo "rendered/ matches the synthesized stacks"

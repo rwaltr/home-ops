@@ -4,29 +4,13 @@
 #
 # cdktn writes to cdktf.out, which is gitignored. The tofu-controller reads files
 # from git, so the stacks it applies are copied to rendered/, which is tracked.
-# Only cdk.tf.json and the assets it names are copied. .terraform/ state and
-# lock files stay local.
+# The copy logic lives in tf-render-lib.sh so tf:render-check uses the same code.
 set -euo pipefail
+
+source "${MISE_PROJECT_ROOT}/.mise/lib/tf-render.sh"
 
 cd "${MISE_PROJECT_ROOT}/infra/cdktn"
 
 rm -rf rendered
-mkdir -p rendered
-for stack in cdktf.out/stacks/*/; do
-  name=$(basename "$stack")
-  mkdir -p "rendered/${name}"
-  cp "${stack}cdk.tf.json" "rendered/${name}/cdk.tf.json"
-  if [ -d "${stack}assets" ]; then
-    mkdir -p "rendered/${name}/assets"
-    cp -a "${stack}assets/." "rendered/${name}/assets"
-  fi
-done
+render_stacks rendered
 echo "Rendered: $(find rendered -name cdk.tf.json | wc -l) stacks"
-
-# editorconfig wants a final newline. cdktn writes none, so add it to the copy.
-# render-check normalizes the same way, so the two stay equal.
-for f in rendered/*/cdk.tf.json; do
-  if [ "$(tail -c1 "${f}" | od -An -c | tr -d ' ')" != '\n' ]; then
-    printf '\n' >>"${f}"
-  fi
-done
