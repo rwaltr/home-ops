@@ -53,7 +53,7 @@ spec:
           app:
             image:
               repository: git.waltr.tech/rwaltr/televec
-              tag: sha-7374f05fb3bbeffdfd3582fb6c9792e9f53f3166@sha256:8da54f63d33abd7c06f49a03c20e5f99bab43cc08edf9b2700b0d6a9b14c34b4
+              tag: sha-174d385ea7e61aa559b5a6d5b0d186c6874064d5@sha256:156359cbd6791ef39df98cd8d2476a699bc4f0291f4f2164481b82143387f180
               # Forgejo outage: a restart reuses the cached image (ADR 0004).
               pullPolicy: IfNotPresent
             args:
@@ -96,6 +96,8 @@ spec:
               OTEL_SERVICE_NAME: televec
               OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=kyz,service.namespace=default
               TELEVEC_METRICS_PORT: &metricsPort 9464
+              # Read-only status page, behind Kanidm at the gateway (securitypolicy.yaml).
+              TELEVEC_STATUS_PORT: &statusPort 8081
             envFrom:
               - secretRef:
                   name: televec-secret
@@ -156,6 +158,22 @@ spec:
             port: *port
           metrics:
             port: *metricsPort
+          status:
+            port: *statusPort
+    route:
+      status:
+        # Renders as HTTPRoute `televec-status`, the name the SecurityPolicy
+        # targets. Internal gateway only (LAN + tailnet).
+        suffix: status
+        hostnames:
+          - televec.waltr.tech
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: *statusPort
     persistence:
       # Session SQLite, Matrix crypto store (holds the device keys, no
       # passphrase), mise runtime installs, the repo checkouts. Backed up by

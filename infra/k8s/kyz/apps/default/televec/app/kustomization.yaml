@@ -6,8 +6,10 @@ resources:
   - ./externalsecret.yaml
   - ./helmrelease.yaml
   - ./network-policy.yaml
+  - ./oauth2client.yaml
   - ./ocirepository.yaml
   - ./rbac.yaml
+  - ./securitypolicy.yaml
   - ./servicemonitor.yaml
 # Schedules and Runbooks are validated by the daemon on load. A Runbook file that
 # fails to parse matches nothing, so every break-glass request asks the Owner.

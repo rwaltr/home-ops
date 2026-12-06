@@ -1,0 +1,25 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/gateway.envoyproxy.io/securitypolicy_v1alpha1.json
+# The status page has no login of its own: it shows Case transcripts, which
+# carry command output. Envoy signs the Owner in through Kanidm before any
+# request reaches Televec. Only `televec_admins` gets a token (oauth2client.yaml).
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: televec-status
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: televec-status
+  oidc:
+    provider:
+      issuer: https://idm.waltr.tech/oauth2/openid/televec
+    clientIDRef:
+      name: televec-kanidm-oauth2-credentials
+    clientSecret:
+      name: televec-kanidm-oauth2-credentials
+    redirectURL: https://televec.waltr.tech/oauth2/callback
+    logoutPath: /logout
+    scopes: [openid, profile, email]
+    cookieDomain: televec.waltr.tech

@@ -8,5 +8,6 @@ resources:
   - ./group-kritika-admins.yaml
   - ./group-renovate-admins.yaml
   - ./group-rustfs-admins.yaml
+  - ./group-televec-admins.yaml
   - ./person-rwaltr.yaml
   - ./person-sam.yaml

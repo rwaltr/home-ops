@@ -127,6 +127,23 @@ kubectl -n default exec deploy/televec -- televec rescue off
 Rescue mode turns off Intake, Schedules, Matrix, the PR loop and break-glass. The
 liveness probe runs `televec status`, so a wedged daemon gets restarted.
 
+## Status page
+
+`https://televec.waltr.tech` (LAN and tailnet) shows what Televec is doing:
+
+- **Cases:** open Cases with live state (working, waiting, sleeping, idle), what each waits on, and the last line. The list refreshes every 15 seconds.
+- **A Case:** its transcript with reasoning, each tool call and its arguments, tool output, and check-ins.
+- **Approvals and schedules:** recent break-glass approvals, and the next run of each Schedule.
+- **Memory and skills:** `MEMORY.md`, `USER.md`, the memory change log, and the skill list.
+
+The page is read-only and serves no scripts. It has no login of its own, so access control sits in front of it:
+
+- `securitypolicy.yaml`: Envoy Gateway signs you in through Kanidm (OIDC).
+- `oauth2client.yaml`: kaniop's client scopes only the Kanidm group `televec_admins`, so nobody else gets a token. The group is in `identity/resources/app/group-televec-admins.yaml`.
+- `network-policy.yaml`: port 8081 admits only the `envoy-internal` pods, so nothing in the cluster can reach it around the sign-in.
+
+Sign out at `/logout`.
+
 ## Observability
 
 - Dashboard: Grafana, folder o11y, **Televec** (uid `televec`). JSON at
