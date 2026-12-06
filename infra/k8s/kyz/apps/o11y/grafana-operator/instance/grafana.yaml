@@ -50,8 +50,11 @@ spec:
       # across versions. Everything unmatched is a Viewer rather than an error.
       role_attribute_path: contains(groups[*], 'grafana_admins@waltr.tech') && 'Admin' || contains(groups[*], 'idm_admins@waltr.tech') && 'Admin' || contains(groups[*], 'idm_admins') && 'Admin' || 'Viewer'
       allow_sign_up: "true"
+    # No anonymous access: dashboards, logs and traces describe the cluster, and
+    # grafana.waltr.tech is reachable to anyone who can resolve it. Sign in through
+    # Kanidm. Homepage widgets read Prometheus directly, not through Grafana.
     auth.anonymous:
-      enabled: "true"
+      enabled: "false"
     log:
       mode: console
     metrics:
