@@ -1,3 +1,4 @@
+---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/flux-iac/tofu-controller/v0.17.0/config/crd/bases/infra.contrib.fluxcd.io_terraforms.yaml
 # Plan-only. planOnly stops the reconcile before apply, so this CR cannot write to
 # the tailnet. Phase 5 of #1203. Do not remove planOnly until the plan has been
