@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-#MISE description="Run Terraform plan for a workspace"
-#USAGE arg "<dir>" help="Terraform workspace" {
+#MISE description="Plan a Terraform stack (cdktn diff)"
+#MISE depends=["tf:init"]
+#USAGE arg "<dir>" help="Stack (one per HCP Terraform workspace)" {
 #USAGE   choices "bootstrap" "cloudflare" "tailscale" "tf-cloud"
 #USAGE }
-#USAGE arg "[tf-args]" varargs help="Extra args passed to terraform (e.g. -target=x)"
+#USAGE arg "[tf-args]" varargs help="Extra args passed to cdktn (e.g. --auto-approve)"
 
 set -euo pipefail
 
@@ -38,5 +39,7 @@ bootstrap)
 tf-cloud) ;;
 esac
 
+cd "${MISE_PROJECT_ROOT}/infra/cdktn"
+# Unquoted on purpose: usage_tf_args holds several words.
 # shellcheck disable=SC2086
-terraform -chdir="${MISE_PROJECT_ROOT}/infra/terraform/${usage_dir?}" plan ${usage_tf_args:-}
+exec cdktn diff "${usage_dir?}" ${usage_tf_args:-}

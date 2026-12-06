@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-#MISE description="Apply Terraform changes for a workspace"
+#MISE description="Apply a Terraform stack (cdktn deploy)"
+#MISE depends=["tf:init"]
 #MISE confirm='Apply Terraform changes in {{usage.dir}}?'
-#USAGE arg "<dir>" help="Terraform workspace" {
+#USAGE arg "<dir>" help="Stack (one per HCP Terraform workspace)" {
 #USAGE   choices "bootstrap" "cloudflare" "tailscale" "tf-cloud"
 #USAGE }
-#USAGE arg "[tf-args]" varargs help="Extra args passed to terraform (e.g. -target=x)"
+#USAGE arg "[tf-args]" varargs help="Extra args passed to cdktn (e.g. --auto-approve)"
 
 set -euo pipefail
 
@@ -39,5 +40,7 @@ bootstrap)
 tf-cloud) ;;
 esac
 
+cd "${MISE_PROJECT_ROOT}/infra/cdktn"
+# Unquoted on purpose: usage_tf_args holds several words.
 # shellcheck disable=SC2086
-terraform -chdir="${MISE_PROJECT_ROOT}/infra/terraform/${usage_dir?}" apply ${usage_tf_args:-}
+exec cdktn deploy "${usage_dir?}" ${usage_tf_args:-}
