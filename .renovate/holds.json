@@ -1,0 +1,10 @@
+{
+  "packageRules": [
+    {
+      "description": "Hold Gotenberg on 8.x: Paperless-ngx 3.5.1 (gotenberg-client 1.0.0) speaks the Gotenberg 8 API. Gotenberg 9 answers its `pdfa` field with 400, which breaks email and Office ingestion with no alert. Lift when a Paperless release supports Gotenberg 9 (docs/paperless.md).",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["docker.io/gotenberg/gotenberg"],
+      "allowedVersions": "/^8\\./"
+    }
+  ]
+}

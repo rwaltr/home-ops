@@ -219,6 +219,13 @@ snapshotted nightly, which is what preserves the metadata and tags.
 Recreate`); never run two pods against `data/`.
 - **Gotenberg and Tika are separate Deployments** sized for conversion spikes
   (the JVM sizes its heap from the Tika container's memory limit).
+- **Gotenberg is held on 8.x** (`.renovate/holds.json`). Paperless 3.5.1 uses
+  `gotenberg-client` 1.0.0, which sends the Gotenberg 8 `pdfa` field and
+  `/forms/pdfengines/*` routes. Gotenberg 9 renamed them and answers 400, so email
+  and Office ingestion would fail while the pod stays healthy and no alert fires
+  (paperless-ngx#14839, "we dont support v9 yet"). Lift the hold when a Paperless
+  release supports Gotenberg 9, and check by dropping an `.eml` and a `.docx` into
+  the consume folder.
 - **The first AI call downloads the embedding model** (~90 MB) into the models
   hostPath. The RAG index is rebuilt nightly at 02:10 by default
   (`PAPERLESS_LLM_INDEX_TASK_CRON`) and on demand from the admin.

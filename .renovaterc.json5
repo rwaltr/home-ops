@@ -9,6 +9,7 @@
     // local> resolves on the platform Renovate runs on: Forgejo.
     "local>rwaltr/home-ops//.renovate/autoMerge",
     "local>rwaltr/home-ops//.renovate/labels",
+    "local>rwaltr/home-ops//.renovate/holds",
   ],
   suppressNotifications: ["prIgnoreNotification"],
   // Rebase only on conflict. "behind-base-branch" re-ran lint on every open PR
