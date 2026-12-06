@@ -1,9 +1,11 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/networking.k8s.io/networkpolicy_v1.json
 # The webhook listener (8080) takes two callers only: Forgejo (HMAC-signed
-# deliveries) and Alertmanager. The metrics port (9464) takes Prometheus only. The Alertmanager route has no request
-# authentication in Televec, so this policy is its only caller check. Not routed
-# through envoy at all.
+# deliveries) and Alertmanager. The Alertmanager route has no request
+# authentication in Televec, so this policy is its only caller check. 8080 is
+# not routed through envoy at all.
+# The metrics port (9464) takes Prometheus only. The status page (8081) takes
+# envoy-internal only, which signs the Owner in through Kanidm first.
 #
 # Ingress only. Egress stays open: Televec reaches the API server, agentgateway,
 # Forgejo, VictoriaLogs, Matrix and OpenRouter, and runs git and mise.
@@ -41,3 +43,13 @@ spec:
       ports:
         - protocol: TCP
           port: 9464
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: network
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: envoy-internal
+      ports:
+        - protocol: TCP
+          port: 8081

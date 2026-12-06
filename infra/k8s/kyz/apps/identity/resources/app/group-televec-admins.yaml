@@ -1,0 +1,14 @@
+---
+# Members can open Televec's status page (televec.waltr.tech). The page's
+# KanidmOAuth2Client scopes only this group, so Kanidm issues no token to
+# anyone else. Not a built-in group, so declaring `members` is safe.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmGroup
+metadata:
+  name: televec-admins
+spec:
+  kanidmRef:
+    name: kanidm
+  kanidmName: televec_admins
+  members:
+    - rwaltr
