@@ -21,7 +21,8 @@ for stack in cdktf.out/stacks/*/; do
     printf '\n' >>"${fresh}/${name}/cdk.tf.json"
   fi
   if [ -d "${stack}assets" ]; then
-    cp -r "${stack}assets" "${fresh}/${name}/assets"
+    mkdir -p "${fresh}/${name}/assets"
+    cp -a "${stack}assets/." "${fresh}/${name}/assets"
   fi
 done
 

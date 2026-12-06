@@ -17,7 +17,8 @@ for stack in cdktf.out/stacks/*/; do
   mkdir -p "rendered/${name}"
   cp "${stack}cdk.tf.json" "rendered/${name}/cdk.tf.json"
   if [ -d "${stack}assets" ]; then
-    cp -r "${stack}assets" "rendered/${name}/assets"
+    mkdir -p "rendered/${name}/assets"
+    cp -a "${stack}assets/." "rendered/${name}/assets"
   fi
 done
 echo "Rendered: $(find rendered -name cdk.tf.json | wc -l) stacks"
