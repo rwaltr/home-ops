@@ -8,7 +8,8 @@ external gateway. The deployment is declared in
 ## Runtime and storage
 
 - Invidious uses a dedicated single-instance CloudNativePG PostgreSQL 18
-  cluster, `invidious-postgres`, on `openebs-hostpath` (8Gi).
+  cluster, `invidious-postgres`, from the shared `cnpg/pg18` template on
+  `openebs-hostpath` (8Gi).
 - CNPG's generated `invidious-postgres-app` Secret supplies the database
   username/password to the container. The database is initialized as
   `invidious` owned by that role.
@@ -23,35 +24,21 @@ external gateway. The deployment is declared in
 The pod builds `INVIDIOUS_CONFIG` at startup from the database credentials and
 HMAC key injected from Secrets; secret values are not checked into git.
 
-## Restore
+## Bootstrap and restore
 
-The cluster bootstraps with `initdb` and archives WAL to
-`s3://cnpg/invidious-postgres-pg18`. The
-`cnpg.io/skipEmptyWalArchiveCheck` annotation is deliberately absent, so a
-rebuilt initdb cluster refuses to archive over an existing prefix instead of
-overwriting the old base backups.
+The cluster comes from the shared `components/cnpg/pg18` template
+(`docs/postgres.md`), with `components/cnpg/initdb` listed after it in `ks.yaml`
+so the first sync creates an empty `invidious` database without
+`mise run cnpg:seed`. WAL archives to `s3://cnpg/invidious-postgres-pg18`.
 
-To restore from Barman, first change `bootstrap.initdb` in `app/postgres.yaml`
-to:
+**After the first base backup lands, remove `../../../../components/cnpg/initdb`
+from `ks.yaml`.** Left on, a rebuilt cluster would start empty instead of
+restoring. The `PostgresInitdbBootstrap` alert fires after 1h if a backup exists
+and the component is still listed. Check with `kubectl -n default get backups`.
 
-```yaml
-bootstrap:
-  recovery:
-    source: invidious-postgres
-    database: invidious
-    owner: invidious
-```
-
-Keep the existing `externalClusters` stanza. Suspend the `invidious`
-Kustomization, delete the Cluster and its PVC, resume it, and let CNPG recover
-from the prefix above.
-
-The recovered cluster still archives to `invidious-postgres-pg18`, a prefix that
-is no longer empty, so CNPG's empty-archive check may block WAL archiving. If it
-does, either set a new `serverName` in the `plugins` parameters (the old one
-stays in `externalClusters` for the restore), or temporarily add the
-`cnpg.io/skipEmptyWalArchiveCheck: "enabled"` annotation. This behaviour is
-unverified here; no restore has been rehearsed for this app.
+Once `initdb` is removed, disaster recovery needs no edits: delete the Cluster
+and its PVC, then reconcile (see "The cluster always restores from backup" in
+`docs/postgres.md`). No restore has been rehearsed for this app.
 
 ## Verification after Flux reconciliation
 

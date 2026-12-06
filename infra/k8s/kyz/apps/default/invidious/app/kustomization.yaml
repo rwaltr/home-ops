@@ -6,4 +6,3 @@ resources:
   - ./credentials.yaml
   - ./helmrelease.yaml
   - ./ocirepository.yaml
-  - ./postgres.yaml
