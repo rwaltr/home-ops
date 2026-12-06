@@ -123,19 +123,32 @@ not local.
 
 ## Failover chains
 
-Four virtual models give one name per capability tier. Work stays on the proven,
-low-cost Luna model; deep and max start on the Claude subscription, then drop to
-Luna when that subscription is exhausted rather than paying OpenRouter's Claude
-prices.
+Four virtual models give one name per capability tier. They are the same chains as
+pi's router (`~/.config/pi/agent/extensions/go-fallback.ts`, `CHAINS`), so a client
+that names a tier gets what pi would pick for it. Each tier starts on a subscription,
+tries the other subscription, then pays OpenRouter for a cheaper twin. A spent Claude
+subscription drops to Luna, never to OpenRouter's Claude, which costs 15-30x more per
+turn.
 
-| Alias        | priority 0               | priority 1                 | priority 2        | priority 3        |
-| ------------ | ------------------------ | -------------------------- | ----------------- | ----------------- |
-| `auto-quick` | `go/deepseek-v4.1-flash` | `deepseek-v4.1-flash` (OR) |                   |                   |
-| `auto-work`  | `go/gpt-6-luna`          | `gpt-6-luna` (OR)          |                   |                   |
-| `auto-deep`  | `claude-sonnet-5-5`      | `go/gpt-6-luna`            | `gpt-6-luna` (OR) |                   |
-| `auto-max`   | `claude-opus-5-5`        | `claude-sonnet-5-5`        | `go/gpt-6-luna`   | `gpt-6-luna` (OR) |
+| Alias        | priority 0               | priority 1           | priority 2                 | priority 3              |
+| ------------ | ------------------------ | -------------------- | -------------------------- | ----------------------- |
+| `auto-quick` | `go/deepseek-v4.1-flash` | `claude-haiku-5-5`   | `deepseek-v4.1-flash` (OR) |                         |
+| `auto-work`  | `go/gpt-6-luna`          | `claude-sonnet-5-5`  | `gpt-6-luna` (OR)          |                         |
+| `auto-deep`  | `claude-sonnet-5-5`      | `go/gpt-6-luna-high` | `gpt-6-luna-high` (OR)     |                         |
+| `auto-max`   | `claude-opus-5-5`        | `claude-sonnet-5-5`  | `go/gpt-6-luna-xhigh`      | `gpt-6-luna-xhigh` (OR) |
 
 (OR = OpenRouter.)
+
+The `-high` and `-xhigh` targets are Luna with `overrides.reasoning_effort` pinned:
+a cheaper stand-in for Claude thinks harder. `overrides` beats the caller's own
+`reasoning_effort`. OpenRouter accepts `low` through `xhigh` for Luna (checked
+2026-12-06). Go was out of monthly quota then, so its acceptance of `xhigh` is not
+verified.
+
+One part of pi's router is not here. At 200k+ context tokens pi moves the Claude links
+first, because Go prices Luna by context there. A virtual model cannot target another
+virtual model, so that reorder needs a callout router. Everything else, including the
+quota parking, is health eviction on the gateway side.
 
 The targets are `visibility: internal`, so they do not appear in `/v1/models` and
 cannot be requested directly. The alias is the only name a client sees.
