@@ -44,9 +44,12 @@ spec:
           runnerAudience: u:3:6e468aaf-d16a-466e-a217-06d218c2a874
           privateKey: { env: FORGEJO_PRIVATE_KEY }
           webhookSecret: { env: FORGEJO_WEBHOOK_SECRET }
-          # Forgejo marks no account as a bot; without this, Renovate's and
-          # Televec's PRs count as a person's and `pr.bot` below is never true.
-          bots: [renovate, televec]
+          # Forgejo marks no account as a bot; without this, Renovate's PRs
+          # count as a person's. Televec is deliberately NOT listed: kritika
+          # ignores comments from listed bots ("follow-up ignored: author is a
+          # bot"), so Televec's `@kritika review` and replies to findings were
+          # dropped. Its PRs are matched by login in `approve` below instead.
+          bots: [renovate]
       providers:
         # agentgateway's unauthenticated in-cluster listener (8082): no key to
         # mint or leak, and the gateway holds every upstream credential. kritika
@@ -81,7 +84,7 @@ spec:
         approve:
           when:
             - name: trusted-authors
-              expr: (pr.bot && pr.author in ["renovate", "televec"]) || pr.author == "rwaltr"
+              expr: (pr.bot && pr.author == "renovate") || pr.author in ["televec", "rwaltr"]
       # Similar-code index: what bjw-s runs. Changing model/dims drops every index.
       embedding:
         model: agentgateway/voyage-code-4

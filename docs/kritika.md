@@ -121,6 +121,11 @@ upstream's own.
 - **Enable a repo**: open the dashboard, then Accounts → rwaltr →
   Repositories. Newly discovered repos start off.
 - **Ask for a review**: comment `@kritika review` on a PR.
+  Comments from accounts listed under `forgejo.bots` are ignored ("follow-up
+  ignored: author is a bot"), so Televec is not listed there: its `@kritika`
+  mentions and replies must be answered. Its PRs are approved by login in
+  `review.approve`. List an account under `bots` only if it should be a
+  non-person for comments too (Renovate).
 - **Rotate the signing key**:
   1. Add the new key as `previousKey`.
   2. Wait 10 minutes for Forgejo's key cache.
