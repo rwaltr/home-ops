@@ -253,12 +253,6 @@ export class BootstrapStack extends TerraformStack {
     });
     // pi, the operator's own agent. It alone may reach the subscription models.
     minted("pi", { title: "pi", url: llm, randomLogicalId: "pi_key" });
-    // The personal Hermes pod. Its allow-list holds only the auto-* virtual chains.
-    minted("hermes_personal", {
-      title: "hermes-personal-agentgateway",
-      url: llm,
-      randomLogicalId: "hermes_personal_key",
-    });
     // Not a client credential: the key that encrypts MCP session IDs. 32 bytes as 64 hex
     // characters, which is what the gateway expects.
     minted("agentgateway_session", {

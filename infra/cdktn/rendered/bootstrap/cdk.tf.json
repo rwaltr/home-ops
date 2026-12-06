@@ -189,20 +189,6 @@
         "username": "agentgateway",
         "vault": "${data.onepassword_vault.secrets.uuid}"
       },
-      "hermes_personal": {
-        "//": {
-          "metadata": {
-            "path": "bootstrap/hermes_personal/item",
-            "uniqueId": "hermes_personal"
-          }
-        },
-        "category": "login",
-        "password": "${random_password.hermes_personal_key.result}",
-        "title": "hermes-personal-agentgateway",
-        "url": "https://llm.waltr.tech",
-        "username": "agentgateway",
-        "vault": "${data.onepassword_vault.secrets.uuid}"
-      },
       "kubesearch_mcp": {
         "//": {
           "metadata": {
@@ -301,16 +287,6 @@
           "metadata": {
             "path": "bootstrap/grok/random",
             "uniqueId": "grok_key"
-          }
-        },
-        "length": 48,
-        "special": false
-      },
-      "hermes_personal_key": {
-        "//": {
-          "metadata": {
-            "path": "bootstrap/hermes_personal/random",
-            "uniqueId": "hermes_personal_key"
           }
         },
         "length": 48,

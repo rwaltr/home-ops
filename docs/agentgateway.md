@@ -28,16 +28,13 @@ Everything that used to point at `litellm.default.svc.cluster.local:4000` now po
 at **8082, the unauthenticated in-cluster listener** — same trust boundary as before,
 since every one of them shared litellm's master key:
 
-| Consumer          | Model         | Env                                           |
-| ----------------- | ------------- | --------------------------------------------- |
-| `hermes`          | local aliases | `providers.agentgateway`                      |
-| `hermes-personal` | `auto-work`   | authenticated 8080 / `providers.agentgateway` |
-| `paperless`       | `intel-vl`    | `PAPERLESS_AI_LLM_ENDPOINT`                   |
+| Consumer    | Model         | Env                         |
+| ----------- | ------------- | --------------------------- |
+| `hermes`    | local aliases | `providers.agentgateway`    |
+| `paperless` | `intel-vl`    | `PAPERLESS_AI_LLM_ENDPOINT` |
 
 8082 wants no key, so the in-cluster callers on that listener carry a placeholder
 (`unused`) rather than a Secret — the OpenAI-shaped clients refuse to run without one.
-`hermes-personal` instead calls the authenticated 8080 listener with its dedicated,
-model-restricted key.
 
 **One consumer cannot move in git.** Home Assistant's native LiteLLM integration
 (Settings → Devices & services) is config-flow only and lives in `.storage` on the HA
@@ -54,12 +51,11 @@ stripped — which is the better default for a proxy whose failures should be vi
 `${VAR}` in the config is interpolated at runtime from the container environment, so
 no key ever appears in the ConfigMap or in git. Three keys are wired this way:
 
-| Env                       | Source                                                              |
-| ------------------------- | ------------------------------------------------------------------- |
-| `OPENROUTER_API_KEY`      | `hermes-secret` — the sysadmin agent's key                          |
-| `DANMANNERS_LLM_API_KEY`  | 1P `llm.cloud.danmanners.com` / `credential`                        |
-| `CLIPROXYAPI_API_KEY`     | 1P `cliproxyapi` / `password`, minted by Terraform                  |
-| `HERMES_PERSONAL_API_KEY` | 1P `hermes-personal-agentgateway` / `password`, minted by Terraform |
+| Env                      | Source                                             |
+| ------------------------ | -------------------------------------------------- |
+| `OPENROUTER_API_KEY`     | `hermes-secret` — the sysadmin agent's key         |
+| `DANMANNERS_LLM_API_KEY` | 1P `llm.cloud.danmanners.com` / `credential`       |
+| `CLIPROXYAPI_API_KEY`    | 1P `cliproxyapi` / `password`, minted by Terraform |
 
 ## Models
 
@@ -257,19 +253,15 @@ to any client that can read its own session id.
 
 ### Clients
 
-| Client            | 1Password item                 | Models                                                     | MCP targets                                |
-| ----------------- | ------------------------------ | ---------------------------------------------------------- | ------------------------------------------ |
-| `grok`            | `grok`                         | `deepseek-v4.1-flash`, `qwen3.8-omni-flash`                | `home-assistant` (read-only)               |
-| `pebble-index`    | `pebble-index`                 | `deepseek-v4.1-flash`                                      | `home-assistant`, `home-assistant-control` |
-| `pi`              | `pi`                           | the three `claude-*-5-5` aliases, the four `auto-*` chains | all four targets                           |
-| `hermes-personal` | `hermes-personal-agentgateway` | the four `auto-*` chains                                   | none                                       |
+| Client         | 1Password item | Models                                                     | MCP targets                                |
+| -------------- | -------------- | ---------------------------------------------------------- | ------------------------------------------ |
+| `grok`         | `grok`         | `deepseek-v4.1-flash`, `qwen3.8-omni-flash`                | `home-assistant` (read-only)               |
+| `pebble-index` | `pebble-index` | `deepseek-v4.1-flash`                                      | `home-assistant`, `home-assistant-control` |
+| `pi`           | `pi`           | the three `claude-*-5-5` aliases, the four `auto-*` chains | all four targets                           |
 
 Direct Claude model aliases are absent from phone-client allow-lists because they
 consume the paid subscription. `pi` is the operator's client and can request those
-aliases directly. `hermes-personal` can request only the four `auto-*` aliases. Its
-`auto-deep` and `auto-max` chains can consume Claude subscription quota, so use those
-tiers deliberately. The personal key cannot request direct Claude aliases, physical
-provider models, or MCP tools. `allowedModels` also filters `/v1/models`, and a
+aliases directly. `allowedModels` also filters `/v1/models`, and a
 disallowed model is refused before any provider is contacted.
 
 ### Verified live
