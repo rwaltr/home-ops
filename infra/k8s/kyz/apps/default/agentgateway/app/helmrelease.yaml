@@ -353,6 +353,11 @@ spec:
               apiKey: ${CLIPROXYAPI_API_KEY}
               baseUrl: http://cliproxyapi.default.svc.cluster.local:8317/v1
               model: claude-haiku-5-5
+            health:
+              unhealthyExpression: "response.code >= 500 || response.code == 429 || response.code == 402 || response.code == 403"
+              eviction:
+                consecutiveFailures: 1
+                duration: 60s
           # --- OpenCode Go: the subscription tier, straight through ---
           # Go refuses any request without an x-opencode-session header, checked
           # before auth (a bogus key still returns MissingSessionID), so the header
@@ -420,6 +425,71 @@ spec:
               eviction:
                 consecutiveFailures: 1
                 duration: 60s
+          # Luna at a fixed thinking level, for the deep (high) and max (xhigh) chains.
+          # A cheaper stand-in for Claude thinks harder, the same rule as pi's router
+          # (go-fallback.ts CHAINS). overrides wins over the caller's reasoning_effort.
+          - name: go/gpt-6-luna-high
+            provider: openAI
+            visibility: internal
+            requestHeaders:
+              set:
+                x-opencode-session: teletran-agentgateway
+            params:
+              apiKey: ${OPENCODE_GO_API_KEY}
+              baseUrl: https://opencode.ai/inference/go/openai/v1
+              model: gpt-6-luna
+            overrides:
+              reasoning_effort: high
+            health:
+              unhealthyExpression: "response.code >= 500 || response.code == 429 || response.code == 402 || response.code == 403"
+              eviction:
+                consecutiveFailures: 1
+                duration: 60s
+          - name: go/gpt-6-luna-xhigh
+            provider: openAI
+            visibility: internal
+            requestHeaders:
+              set:
+                x-opencode-session: teletran-agentgateway
+            params:
+              apiKey: ${OPENCODE_GO_API_KEY}
+              baseUrl: https://opencode.ai/inference/go/openai/v1
+              model: gpt-6-luna
+            overrides:
+              reasoning_effort: xhigh
+            health:
+              unhealthyExpression: "response.code >= 500 || response.code == 429 || response.code == 402 || response.code == 403"
+              eviction:
+                consecutiveFailures: 1
+                duration: 60s
+          - name: gpt-6-luna-high
+            provider: openAI
+            visibility: internal
+            params:
+              apiKey: ${OPENROUTER_API_KEY}
+              baseUrl: https://openrouter.ai/api/v1
+              model: openai/gpt-6-luna
+            overrides:
+              reasoning_effort: high
+            health:
+              unhealthyExpression: "response.code >= 500 || response.code == 429 || response.code == 402 || response.code == 403"
+              eviction:
+                consecutiveFailures: 1
+                duration: 60s
+          - name: gpt-6-luna-xhigh
+            provider: openAI
+            visibility: internal
+            params:
+              apiKey: ${OPENROUTER_API_KEY}
+              baseUrl: https://openrouter.ai/api/v1
+              model: openai/gpt-6-luna
+            overrides:
+              reasoning_effort: xhigh
+            health:
+              unhealthyExpression: "response.code >= 500 || response.code == 429 || response.code == 402 || response.code == 403"
+              eviction:
+                consecutiveFailures: 1
+                duration: 60s
         # Virtual models: one client-facing name over a priority chain. The pi
         # extension does hybrid prompt classification and routes to physical models;
         # other clients can choose one of these tier aliases and still get this
@@ -430,31 +500,42 @@ spec:
         # priority group. Retries are deliberately not configured here — a replayed
         # completion is worse than a visible error, and every caller already retries.
         virtualModels:
+          # Same chains as pi's router (~/.config/pi/agent/extensions/go-fallback.ts,
+          # CHAINS). Subscription first, then the other subscription, then the
+          # OpenRouter twin. A spent Claude subscription drops to Luna, never to
+          # OpenRouter's Claude (15-30x the price per turn).
+          # shortcut: pi moves the Claude links first at 200k+ context tokens, because
+          # Go prices Luna by context there. A virtual model cannot target another
+          # one, so that reorder needs a callout router; add it if Go cost shows it.
           - name: auto-quick
             routing:
               failover:
                 targets:
                   - model: go/deepseek-v4.1-flash
                     priority: 0
-                  - model: deepseek-v4.1-flash
+                  - model: claude-haiku-5-5
                     priority: 1
+                  - model: deepseek-v4.1-flash
+                    priority: 2
           - name: auto-work
             routing:
               failover:
                 targets:
                   - model: go/gpt-6-luna
                     priority: 0
-                  - model: gpt-6-luna
+                  - model: claude-sonnet-5-5
                     priority: 1
+                  - model: gpt-6-luna
+                    priority: 2
           - name: auto-deep
             routing:
               failover:
                 targets:
                   - model: claude-sonnet-5-5
                     priority: 0
-                  - model: go/gpt-6-luna
+                  - model: go/gpt-6-luna-high
                     priority: 1
-                  - model: gpt-6-luna
+                  - model: gpt-6-luna-high
                     priority: 2
           - name: auto-max
             routing:
@@ -464,9 +545,9 @@ spec:
                     priority: 0
                   - model: claude-sonnet-5-5
                     priority: 1
-                  - model: go/gpt-6-luna
+                  - model: go/gpt-6-luna-xhigh
                     priority: 2
-                  - model: gpt-6-luna
+                  - model: gpt-6-luna-xhigh
                     priority: 3
       # MCP servers multiplexed behind one endpoint, so a client needs one URL and
       # one credential instead of five of each. Served on 8081, same idiom as the
