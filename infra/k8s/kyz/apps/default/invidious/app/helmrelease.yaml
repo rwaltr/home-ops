@@ -33,7 +33,7 @@ spec:
           app:
             image:
               repository: quay.io/invidious/invidious
-              tag: v2.20261114.0@sha256:2bfec8f049fe544ad7dab55b4d23d4b23743fa35cc1f11f022eeb8efe91f70fb
+              tag: 2026.11.14-4e9d20d@sha256:1394790b5e0eba0d5ab165a2a624a78f54ef8f951dbf3dbadcfea3fb664c14bf
             env:
               TZ: America/Chicago
               DB_USER:
