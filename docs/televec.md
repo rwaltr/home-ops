@@ -145,12 +145,12 @@ Every Case closes with a verdict (televec ADR 0009): succeeded, partial, failed,
 
 `https://televec.waltr.tech` (LAN and tailnet) shows what Televec is doing:
 
-- **Cases:** open Cases with live state (working, waiting, sleeping, idle), what each waits on, and the last line. The list refreshes every 15 seconds.
+- **Cases:** open Cases with live state (working, waiting, sleeping, idle), what each waits on, and the last line. The list refreshes every 15 seconds. Each Case view has grade buttons (succeeded, partial, failed).
 - **A Case:** its transcript with reasoning, each tool call and its arguments, tool output, and check-ins.
 - **Approvals and schedules:** recent break-glass approvals, and the next run of each Schedule.
 - **Memory and skills:** `MEMORY.md`, `USER.md`, the memory change log, and the skill list.
 
-The page is read-only and serves no scripts. It has no login of its own, so access control sits in front of it:
+The page serves no scripts. Its only write is the grade buttons on a Case view: a plain form POST that accepts same-origin requests only. It has no login of its own, so access control sits in front of it:
 
 - `securitypolicy.yaml`: Envoy Gateway signs you in through Kanidm (OIDC).
 - `oauth2client.yaml`: kaniop's client scopes only the Kanidm group `televec_admins`, so nobody else gets a token. The group is in `identity/resources/app/group-televec-admins.yaml`.
