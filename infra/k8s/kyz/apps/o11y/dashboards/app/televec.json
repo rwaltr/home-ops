@@ -35,7 +35,7 @@
     {
       "type": "stat",
       "title": "Up",
-      "description": "Prometheus can scrape the daemon's /metrics.",
+      "description": "Prometheus can scrape the daemon's /metrics. Red when the scrape fails or the target is gone.",
       "id": 2,
       "datasource": {
         "type": "prometheus",
@@ -68,8 +68,12 @@
             "mode": "absolute",
             "steps": [
               {
-                "color": "green",
+                "color": "red",
                 "value": null
+              },
+              {
+                "color": "green",
+                "value": 1
               }
             ]
           }
