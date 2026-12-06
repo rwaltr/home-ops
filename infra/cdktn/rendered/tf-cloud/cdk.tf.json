@@ -1,0 +1,110 @@
+{
+  "//": {
+    "metadata": {
+      "backend": "cloud",
+      "cloud": "tfc",
+      "stackName": "tf-cloud",
+      "version": "0.25.2"
+    },
+    "outputs": {}
+  },
+  "data": {
+    "tfe_organization": {
+      "rwaltr": {
+        "//": {
+          "metadata": {
+            "path": "tf-cloud/data_rwaltr",
+            "uniqueId": "rwaltr"
+          }
+        },
+        "name": "rwaltr"
+      }
+    }
+  },
+  "provider": {
+    "tfe": [
+      {}
+    ]
+  },
+  "resource": {
+    "tfe_workspace": {
+      "bootstrap": {
+        "//": {
+          "metadata": {
+            "path": "tf-cloud/workspace_bootstrap",
+            "uniqueId": "bootstrap"
+          }
+        },
+        "name": "bootstrap-provisioner",
+        "organization": "${data.tfe_organization.rwaltr.name}"
+      },
+      "cloudflare": {
+        "//": {
+          "metadata": {
+            "path": "tf-cloud/workspace_cloudflare",
+            "uniqueId": "cloudflare"
+          }
+        },
+        "name": "cloudflare-provisioner",
+        "organization": "${data.tfe_organization.rwaltr.name}"
+      },
+      "tailscale": {
+        "//": {
+          "metadata": {
+            "path": "tf-cloud/workspace_tailscale",
+            "uniqueId": "tailscale"
+          }
+        },
+        "name": "tailscale-provisioner",
+        "organization": "${data.tfe_organization.rwaltr.name}"
+      }
+    },
+    "tfe_workspace_settings": {
+      "bootstrap": {
+        "//": {
+          "metadata": {
+            "path": "tf-cloud/settings_bootstrap",
+            "uniqueId": "bootstrap"
+          }
+        },
+        "execution_mode": "local",
+        "workspace_id": "${tfe_workspace.bootstrap.id}"
+      },
+      "cloudflare": {
+        "//": {
+          "metadata": {
+            "path": "tf-cloud/settings_cloudflare",
+            "uniqueId": "cloudflare"
+          }
+        },
+        "execution_mode": "local",
+        "workspace_id": "${tfe_workspace.cloudflare.id}"
+      },
+      "tailscale": {
+        "//": {
+          "metadata": {
+            "path": "tf-cloud/settings_tailscale",
+            "uniqueId": "tailscale"
+          }
+        },
+        "execution_mode": "local",
+        "workspace_id": "${tfe_workspace.tailscale.id}"
+      }
+    }
+  },
+  "terraform": {
+    "cloud": {
+      "hostname": "app.terraform.io",
+      "organization": "rwaltr",
+      "workspaces": {
+        "name": "tfcloud-provision"
+      }
+    },
+    "required_providers": {
+      "tfe": {
+        "source": "hashicorp/tfe",
+        "version": "0.84.0"
+      }
+    }
+  }
+}

@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+#MISE description="Copy the synthesized stacks into infra/cdktn/rendered (committed for Flux)"
+#MISE depends=["tf:validate"]
+#
+# cdktn writes to cdktf.out, which is gitignored. The tofu-controller reads files
+# from git, so the stacks it applies are copied to rendered/, which is tracked.
+# Only cdk.tf.json and the assets it names are copied. .terraform/ state and
+# lock files stay local.
+set -euo pipefail
+
+cd "${MISE_PROJECT_ROOT}/infra/cdktn"
+
+rm -rf rendered
+mkdir -p rendered
+for stack in cdktf.out/stacks/*/; do
+  name=$(basename "$stack")
+  mkdir -p "rendered/${name}"
+  cp "${stack}cdk.tf.json" "rendered/${name}/cdk.tf.json"
+  if [ -d "${stack}assets" ]; then
+    cp -r "${stack}assets" "rendered/${name}/assets"
+  fi
+done
+echo "Rendered: $(find rendered -name cdk.tf.json | wc -l) stacks"
+
+# editorconfig wants a final newline. cdktn writes none, so add it to the copy.
+# render-check normalizes the same way, so the two stay equal.
+for f in rendered/*/cdk.tf.json; do
+  if [ "$(tail -c1 "${f}" | od -An -c | tr -d ' ')" != '\n' ]; then
+    printf '\n' >>"${f}"
+  fi
+done

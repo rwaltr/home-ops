@@ -1,0 +1,413 @@
+{
+  "//": {
+    "metadata": {
+      "backend": "cloud",
+      "cloud": "tfc",
+      "stackName": "bootstrap",
+      "version": "0.25.2"
+    },
+    "outputs": {}
+  },
+  "data": {
+    "cloudflare_accounts": {
+      "this": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/data_this",
+            "uniqueId": "this"
+          }
+        },
+        "name": "WaltrTech"
+      }
+    },
+    "cloudflare_zones": {
+      "rwalt_pro": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/data_rwalt_pro",
+            "uniqueId": "rwalt_pro"
+          }
+        },
+        "name": "rwalt.pro"
+      },
+      "waltr_tech": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/data_waltr_tech",
+            "uniqueId": "waltr_tech"
+          }
+        },
+        "name": "waltr.tech"
+      }
+    },
+    "onepassword_vault": {
+      "secrets": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/data_secrets",
+            "uniqueId": "secrets"
+          }
+        },
+        "name": "${var.onepassword_vault}"
+      }
+    }
+  },
+  "provider": {
+    "cloudflare": [
+      {}
+    ],
+    "onepassword": [
+      {}
+    ],
+    "random": [
+      {}
+    ],
+    "tailscale": [
+      {}
+    ]
+  },
+  "resource": {
+    "cloudflare_account_token": {
+      "cert_manager": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/cert_manager",
+            "uniqueId": "cert_manager"
+          }
+        },
+        "account_id": "${data.cloudflare_accounts.this.result[0].id}",
+        "expires_on": "2027-11-09T00:00:00Z",
+        "lifecycle": {
+          "create_before_destroy": true
+        },
+        "name": "home-ops-cert-manager",
+        "policies": [
+          {
+            "effect": "allow",
+            "permission_groups": [
+              {
+                "id": "4755a26eedb94da69e1066d98aa820be"
+              }
+            ],
+            "resources": "${jsonencode({(\"com.cloudflare.api.account.zone.${one([ for key, val in toset(data.cloudflare_zones.waltr_tech.result): val.id if val.name == \"waltr.tech\"])}\") = \"*\", (\"com.cloudflare.api.account.zone.${one([ for key, val in toset(data.cloudflare_zones.rwalt_pro.result): val.id if val.name == \"rwalt.pro\"])}\") = \"*\"})}"
+          }
+        ]
+      },
+      "external_dns": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/external_dns",
+            "uniqueId": "external_dns"
+          }
+        },
+        "account_id": "${data.cloudflare_accounts.this.result[0].id}",
+        "expires_on": "2027-11-09T00:00:00Z",
+        "lifecycle": {
+          "create_before_destroy": true
+        },
+        "name": "home-ops-external-dns",
+        "policies": [
+          {
+            "effect": "allow",
+            "permission_groups": [
+              {
+                "id": "4755a26eedb94da69e1066d98aa820be"
+              }
+            ],
+            "resources": "${jsonencode({(\"com.cloudflare.api.account.zone.${one([ for key, val in toset(data.cloudflare_zones.waltr_tech.result): val.id if val.name == \"waltr.tech\"])}\") = \"*\"})}"
+          }
+        ]
+      }
+    },
+    "onepassword_item": {
+      "agentgateway_session": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/agentgateway_session/item",
+            "uniqueId": "agentgateway_session"
+          }
+        },
+        "category": "login",
+        "password": "${random_bytes.session_key.hex}",
+        "title": "agentgateway-session",
+        "username": "agentgateway",
+        "vault": "${data.onepassword_vault.secrets.uuid}"
+      },
+      "cliproxyapi": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/cliproxyapi/item",
+            "uniqueId": "cliproxyapi"
+          }
+        },
+        "category": "login",
+        "password": "${random_password.cliproxyapi_key.result}",
+        "title": "cliproxyapi",
+        "url": "http://cliproxyapi.default.svc.cluster.local:8317",
+        "username": "agentgateway",
+        "vault": "${data.onepassword_vault.secrets.uuid}"
+      },
+      "cloudflare_cert_manager": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/item_cloudflare_cert_manager",
+            "uniqueId": "cloudflare_cert_manager"
+          }
+        },
+        "category": "login",
+        "password": "${cloudflare_account_token.cert_manager.value}",
+        "title": "cloudflare-cert-manager",
+        "url": "https://dash.cloudflare.com/profile/api-tokens",
+        "username": "${cloudflare_account_token.cert_manager.id}",
+        "vault": "${data.onepassword_vault.secrets.uuid}"
+      },
+      "cloudflare_external_dns": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/item_cloudflare_external_dns",
+            "uniqueId": "cloudflare_external_dns"
+          }
+        },
+        "category": "login",
+        "password": "${cloudflare_account_token.external_dns.value}",
+        "title": "cloudflare-external-dns",
+        "url": "https://dash.cloudflare.com/profile/api-tokens",
+        "username": "${cloudflare_account_token.external_dns.id}",
+        "vault": "${data.onepassword_vault.secrets.uuid}"
+      },
+      "grok": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/grok/item",
+            "uniqueId": "grok"
+          }
+        },
+        "category": "login",
+        "password": "${random_password.grok_key.result}",
+        "title": "grok",
+        "url": "https://llm.waltr.tech",
+        "username": "agentgateway",
+        "vault": "${data.onepassword_vault.secrets.uuid}"
+      },
+      "hermes_personal": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/hermes_personal/item",
+            "uniqueId": "hermes_personal"
+          }
+        },
+        "category": "login",
+        "password": "${random_password.hermes_personal_key.result}",
+        "title": "hermes-personal-agentgateway",
+        "url": "https://llm.waltr.tech",
+        "username": "agentgateway",
+        "vault": "${data.onepassword_vault.secrets.uuid}"
+      },
+      "kubesearch_mcp": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/kubesearch_mcp/item",
+            "uniqueId": "kubesearch_mcp"
+          }
+        },
+        "category": "login",
+        "password": "${random_password.kubesearch_mcp_token.result}",
+        "title": "kubesearch-mcp",
+        "url": "http://kubesearch-mcp.default.svc.cluster.local:3000/mcp",
+        "username": "agentgateway",
+        "vault": "${data.onepassword_vault.secrets.uuid}"
+      },
+      "mikrotik_mcp": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/mikrotik_mcp/item",
+            "uniqueId": "mikrotik_mcp"
+          }
+        },
+        "category": "login",
+        "password": "${random_password.mikrotik_mcp_token.result}",
+        "title": "microtik-mcp",
+        "url": "http://10.10.0.1",
+        "username": "agentgateway",
+        "vault": "${data.onepassword_vault.secrets.uuid}"
+      },
+      "pebble_index": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/pebble_index/item",
+            "uniqueId": "pebble_index"
+          }
+        },
+        "category": "login",
+        "password": "${random_password.pebble_index_key.result}",
+        "title": "pebble-index",
+        "url": "https://llm.waltr.tech",
+        "username": "agentgateway",
+        "vault": "${data.onepassword_vault.secrets.uuid}"
+      },
+      "pi": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/pi/item",
+            "uniqueId": "pi"
+          }
+        },
+        "category": "login",
+        "password": "${random_password.pi_key.result}",
+        "title": "pi",
+        "url": "https://llm.waltr.tech",
+        "username": "agentgateway",
+        "vault": "${data.onepassword_vault.secrets.uuid}"
+      },
+      "tailscale_operator": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/item_tailscale_operator",
+            "uniqueId": "tailscale_operator"
+          }
+        },
+        "category": "login",
+        "password": "${tailscale_oauth_client.operator.key}",
+        "title": "tailscale-operator",
+        "url": "https://login.tailscale.com/admin/settings/oauth",
+        "username": "${tailscale_oauth_client.operator.id}",
+        "vault": "${data.onepassword_vault.secrets.uuid}"
+      }
+    },
+    "random_bytes": {
+      "session_key": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/agentgateway_session/random",
+            "uniqueId": "session_key"
+          }
+        },
+        "length": 32
+      }
+    },
+    "random_password": {
+      "cliproxyapi_key": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/cliproxyapi/random",
+            "uniqueId": "cliproxyapi_key"
+          }
+        },
+        "length": 48,
+        "special": false
+      },
+      "grok_key": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/grok/random",
+            "uniqueId": "grok_key"
+          }
+        },
+        "length": 48,
+        "special": false
+      },
+      "hermes_personal_key": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/hermes_personal/random",
+            "uniqueId": "hermes_personal_key"
+          }
+        },
+        "length": 48,
+        "special": false
+      },
+      "kubesearch_mcp_token": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/kubesearch_mcp/random",
+            "uniqueId": "kubesearch_mcp_token"
+          }
+        },
+        "length": 48,
+        "special": false
+      },
+      "mikrotik_mcp_token": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/mikrotik_mcp/random",
+            "uniqueId": "mikrotik_mcp_token"
+          }
+        },
+        "length": 48,
+        "special": false
+      },
+      "pebble_index_key": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/pebble_index/random",
+            "uniqueId": "pebble_index_key"
+          }
+        },
+        "length": 48,
+        "special": false
+      },
+      "pi_key": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/pi/random",
+            "uniqueId": "pi_key"
+          }
+        },
+        "length": 48,
+        "special": false
+      }
+    },
+    "tailscale_oauth_client": {
+      "operator": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/operator",
+            "uniqueId": "operator"
+          }
+        },
+        "description": "mouse k8s operator - home-ops repo",
+        "scopes": [
+          "devices:core",
+          "auth_keys"
+        ],
+        "tags": [
+          "tag:k8s-operator"
+        ]
+      }
+    }
+  },
+  "terraform": {
+    "cloud": {
+      "hostname": "app.terraform.io",
+      "organization": "rwaltr",
+      "workspaces": {
+        "name": "bootstrap-provisioner"
+      }
+    },
+    "required_providers": {
+      "cloudflare": {
+        "source": "cloudflare/cloudflare",
+        "version": "5.28.1"
+      },
+      "onepassword": {
+        "source": "1password/onepassword",
+        "version": "3.4.1"
+      },
+      "random": {
+        "source": "hashicorp/random",
+        "version": "3.9.1"
+      },
+      "tailscale": {
+        "source": "tailscale/tailscale",
+        "version": "0.30.0"
+      }
+    }
+  },
+  "variable": {
+    "onepassword_vault": {
+      "default": "home-ops",
+      "description": "1Password vault holding this cluster's secrets. Same vault fnox's `op` provider reads.",
+      "type": "string"
+    }
+  }
+}
