@@ -1,0 +1,37 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: invidious
+spec:
+  components:
+    - ../../../../components/cnpg/base
+  healthCheckExprs:
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      failed: status.conditions.filter(e, e.type == 'Ready').all(e, e.status == 'False')
+      current: status.conditions.filter(e, e.type == 'Ready').all(e, e.status == 'True')
+  interval: 1h
+  path: ./infra/k8s/kyz/apps/default/invidious/app
+  postBuild:
+    substitute:
+      APP: invidious
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: default
+  dependsOn:
+    - name: openebs
+      namespace: openebs
+    - name: cloudnative-pg
+      namespace: cnpg-system
+    - name: cloudnative-pg-barman-plugin
+      namespace: cnpg-system
+    - name: onepassword-connect
+      namespace: external-secrets
+    - name: kube-prometheus-stack
+      namespace: o11y
+  wait: false

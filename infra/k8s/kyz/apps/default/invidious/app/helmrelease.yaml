@@ -1,0 +1,136 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+# Invidious is routed only through the internal Envoy Gateway; do not add the
+# external gateway without an explicit decision to publish this instance.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: invidious
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: invidious
+  interval: 1h
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      strategy: rollback
+      retries: 3
+  values:
+    controllers:
+      invidious:
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: quay.io/invidious/invidious
+              tag: v2.20261114.0@sha256:2bfec8f049fe544ad7dab55b4d23d4b23743fa35cc1f11f022eeb8efe91f70fb
+            env:
+              TZ: America/Chicago
+              DB_USER:
+                valueFrom:
+                  secretKeyRef:
+                    name: invidious-postgres-app
+                    key: username
+              DB_PASSWORD:
+                valueFrom:
+                  secretKeyRef:
+                    name: invidious-postgres-app
+                    key: password
+              HMAC_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: invidious-runtime
+                    key: HMAC_KEY
+            command:
+              - /sbin/tini
+              - --
+              - /bin/sh
+              - -c
+            args:
+              - |
+                export INVIDIOUS_CONFIG="$(cat <<EOF
+                db:
+                  dbname: invidious
+                  user: $DB_USER
+                  password: $DB_PASSWORD
+                  host: invidious-postgres-rw
+                  port: 5432
+                check_tables: true
+                domain: invidious.waltr.tech
+                external_port: 443
+                https_only: true
+                hmac_key: $HMAC_KEY
+                EOF
+                )"
+                exec /invidious/invidious
+            probes:
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/v1/stats
+                    port: &port 3000
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 3
+              readiness: *probe
+            resources:
+              requests:
+                cpu: 25m
+                memory: 256Mi
+              limits:
+                memory: 1Gi
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 1000
+              runAsGroup: 1000
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+    service:
+      app:
+        controller: invidious
+        ports:
+          http:
+            port: *port
+    route:
+      app:
+        annotations:
+          gatus.home-operations.com/endpoint: |-
+            conditions: ["[STATUS] == 200"]
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/name: Invidious
+          gethomepage.dev/description: YouTube frontend
+          gethomepage.dev/group: Media
+          gethomepage.dev/icon: invidious.png
+        hostnames:
+          - invidious.waltr.tech
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+        rules:
+          - backendRefs:
+              - name: invidious
+                port: *port
+    persistence:
+      tmp:
+        type: emptyDir
+        advancedMounts:
+          invidious:
+            app:
+              - path: /tmp
