@@ -39,13 +39,15 @@ spec:
           # p95 working set 188Mi and p99 198Mi over 12h of real ingestion (~230
           # container streams, ~1M rows). The old 64Mi was a guess made before
           # the pipeline carried traffic.
-          memory: 192Mi
+          memory: 384Mi
         limits:
           # The old 256Mi ceiling sat 6Mi above the measured peak (250Mi) and the
           # pod was OOMKilled four times on 2026-11-22. VictoriaLogs sizes its
           # caches from the container limit (-memory.allowedPercent=60), so this
           # limit also decides how much it may cache and merge.
-          memory: 512Mi
+          # 512Mi was still too small: the working set sits at ~400Mi and spikes
+          # to ~500Mi, OOMKilled at 05:11 and 19:04 UTC on 2026-12-06 (8 restarts).
+          memory: 768Mi
       serviceMonitor:
         enabled: true
     # The chart's default Vector agent would duplicate Fluent Bit collection.
