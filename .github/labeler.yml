@@ -12,7 +12,7 @@ kubernetes:
           - "infra/k0s/**/*"
 terraform:
   - changed-files:
-      - any-glob-to-any-file: "infra/terraform/**/*"
+      - any-glob-to-any-file: "infra/cdktn/**/*"
 docs:
   - changed-files:
       - any-glob-to-any-file: "docs/**/*"

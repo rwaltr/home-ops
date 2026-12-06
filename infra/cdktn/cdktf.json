@@ -1,0 +1,18 @@
+{
+  "language": "typescript",
+  "app": "npx tsx main.ts",
+  "projectId": "home-ops-cdktn",
+  "sendCrashReports": "false",
+  "sendUsageTelemetry": false,
+  "terraformProviders": [
+    "tailscale/tailscale@0.30.0",
+    "1password/onepassword@3.4.1",
+    "cloudflare/cloudflare@5.28.1",
+    "icco/porkbun@1.1.4",
+    "hashicorp/tfe@0.84.0",
+    "hashicorp/random@3.9.1"
+  ],
+  "terraformModules": [],
+  "codeMakerOutput": ".gen",
+  "context": {}
+}

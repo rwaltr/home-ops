@@ -45,7 +45,9 @@ fi
 
 log "=== Waiting for node to register (will stay NotReady until Cilium) ==="
 for _ in $(seq 1 60); do
-    kubectl get nodes --no-headers 2>/dev/null | grep -q . && break
+    # Here-string, not a pipe: grep -q under pipefail races (SC2337).
+    nodes=$(kubectl get nodes --no-headers 2>/dev/null || true)
+    [ -n "${nodes}" ] && break
     sleep 5
 done
 kubectl get nodes
@@ -86,7 +88,8 @@ kubectl port-forward deployment/nginx 8888:80 >/dev/null 2>&1 &
 PF_PID=$!
 trap 'kill ${PF_PID} 2>/dev/null || true' EXIT
 sleep 3
-if curl -sf http://127.0.0.1:8888/ | grep -q "Welcome to nginx"; then
+# Here-string, not a pipe: grep -q under pipefail races (SC2337).
+if body=$(curl -sf http://127.0.0.1:8888/) && grep -q "Welcome to nginx" <<<"${body}"; then
     log "✓ nginx responding over the pod network — Cilium datapath works"
 else
     die "❌ nginx not responding"

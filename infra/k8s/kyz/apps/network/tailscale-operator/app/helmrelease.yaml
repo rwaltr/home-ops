@@ -9,7 +9,7 @@
 # namespace the upstream docs use. Nothing depends on the name.
 #
 # Its OAuth client is the `tailscale-operator` 1Password item, created by
-# infra/terraform/bootstrap/ and mounted via the ExternalSecret beside this file.
+# infra/cdktn/stacks/bootstrap.ts and mounted via the ExternalSecret beside this file.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -46,7 +46,7 @@ spec:
         reloader.stakater.com/auto: "true"
       # The tag the operator's own node carries. It must be owned by
       # autogroup:admin, and must in turn own the proxies' tag, in
-      # infra/terraform/tailscale/policy.hujson.
+      # infra/cdktn/policy.hujson.
       defaultTags:
         - tag:k8s-operator
       # No measured profile for this yet: it is a control loop that holds one

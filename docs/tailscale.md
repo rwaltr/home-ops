@@ -11,13 +11,13 @@ internal services reachable from anywhere on the tailnet.
 
 ## What Terraform owns
 
-Two workspaces, both running locally (credentials from fnox, state in Terraform
+Two stacks, both running locally (credentials from fnox, state in Terraform
 Cloud):
 
-| Workspace   | Directory                    | Owns                                                     |
-| ----------- | ---------------------------- | -------------------------------------------------------- |
-| `tailscale` | `infra/terraform/tailscale/` | tailnet policy file, MagicDNS, settings, split DNS       |
-| `bootstrap` | `infra/terraform/bootstrap/` | the operator's OAuth client, and writing it to 1Password |
+| Stack       | File                              | Owns                                                     |
+| ----------- | --------------------------------- | -------------------------------------------------------- |
+| `tailscale` | `infra/cdktn/stacks/tailscale.ts` | tailnet policy file, MagicDNS, settings, split DNS       |
+| `bootstrap` | `infra/cdktn/stacks/bootstrap.ts` | the operator's OAuth client, and writing it to 1Password |
 
 `bootstrap` is the only project in the repo that holds `OP_SERVICE_ACCOUNT_TOKEN`,
 and the only one that writes secrets. Everything else reads them: fnox for local
@@ -48,7 +48,7 @@ needs the API you need it for. So this exists by hand, once:
 3. Put the client ID and secret in the 1Password item **`tailscale-bootstrap`**
    as fields `client_id` and `client_secret`.
 
-Everything after that is `mise run tf:plan <workspace>`. The generated operator
+Everything after that is `mise run tf:plan <stack>`. The generated operator
 credential never needs pasting: `bootstrap` writes it.
 
 ## Import the policy file before the first apply
@@ -57,15 +57,16 @@ credential never needs pasting: `bootstrap` writes it.
 The provider therefore refuses to change an existing policy without an import, so
 the first apply fails rather than quietly dropping any rules that live in the
 console and not in `policy.hujson`. That guard is deliberate; do not set
-`overwrite_existing_content`.
+`overwriteExistingContent`.
 
 ```bash
 mise run tf:init
-terraform -chdir=infra/terraform/tailscale import tailscale_acl.tailnet acl
+mise run tf:validate   # synthesizes infra/cdktn/cdktf.out/stacks/tailscale
+terraform -chdir=infra/cdktn/cdktf.out/stacks/tailscale import tailscale_acl.tailnet acl
 ```
 
 Then read the plan and confirm `policy.hujson` reproduces the access the tailnet
-actually has. `settings.tf` also switches off the console policy editor
+actually has. The `tailscale` stack also switches off the console policy editor
 (`acls_externally_managed_on`), so after this the repo is the source of truth and
 a console edit cannot silently diverge.
 
@@ -85,13 +86,13 @@ Two things worth knowing about `bootstrap`:
 - The operator's client secret is also in Terraform state, via the OAuth client's
   `key` attribute (sensitive, but stored). That is the cost of generating the
   credential rather than pasting it.
-- An unknown scope id in `tailscale-operator.tf` is rejected by the API at apply
+- An unknown scope id in the `operator` OAuth client in `stacks/bootstrap.ts` is rejected by the API at apply
   time, so a scope mistake fails loudly instead of quietly under-granting.
 
 ## Verification
 
 ```bash
-mise run tf:check                       # fmt, init, validate across all workspaces
+mise run tf:check                       # init, typecheck and synthesize every stack
 tailscale status                        # on mouse: is the host connected
 kubectl -n network get pods             # operator, and the connector's proxy
 kubectl -n network get connector cluster -o yaml   # routes, and their approval
@@ -100,7 +101,7 @@ kubectl -n network get connector cluster -o yaml   # routes, and their approval
 The tailnet policy file is also readable as a whole:
 
 ```bash
-terraform -chdir=infra/terraform/tailscale plan   # must not want to change policy
+mise run tf:plan tailscale                # must not want to change policy
 ```
 
 ## The operator
@@ -129,7 +130,7 @@ clients reach `envoy-internal` and `envoy-external` at the same addresses LAN
 clients use. One device and one object, and the 26 HTTPRoutes stay the only
 description of what exists.
 
-Split DNS is the other half (`dns.tf`, `waltr.tech` → k8s-gateway at
+Split DNS is the other half (`DnsSplitNameservers` in `stacks/tailscale.ts`, `waltr.tech` → k8s-gateway at
 `10.10.100.53`). Without it a tailnet client cannot resolve the internal
 hostnames at all: the public zone carries only what external-dns published
 through `envoy-external`. k8s-gateway answers each HTTPRoute with the VIP of the
