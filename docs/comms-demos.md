@@ -173,24 +173,20 @@ can create administrator accounts and must remain with the operator.
 
 ## Hermes integration
 
-Hermes uses Matrix as its primary chat platform. GitOps deploys two independent
-workloads:
+Hermes uses Matrix as its primary chat platform. GitOps deploys `hermes`, which
+runs the Teletran sysadmin agent with its own bot identity.
 
-- `hermes` runs the Teletran sysadmin agent with its own bot identity.
-- `hermes-personal` runs the rwaltr and wife profiles in one multi-profile
-  container. Their profile data and secrets are not isolated from each other.
-
-Each bot needs its own access token plus `MATRIX_ALLOWED_USERS` and
+The bot needs its own access token plus `MATRIX_ALLOWED_USERS` and
 `MATRIX_ALLOWED_ROOMS`. Keep the room list narrow. Hermes treats direct messages
 separately from the room allowlist. See [`docs/hermes-agent.md`](hermes-agent.md)
-for item names, OIDC setup, and the profile security boundary.
+for item names and OIDC setup.
 
 A Beeper identity works as a second sender: `MATRIX_ALLOWED_USERS` is a
 comma-separated set, and the federation allow-list above covers `beeper.com`.
 Do not allowlist bridge ghost users; add them to `MATRIX_IGNORE_USER_PATTERNS`
 instead.
 
-Invite each bot only to the intended private rooms. Keep `MATRIX_E2EE_MODE` set
+Invite the bot only to the intended private rooms. Keep `MATRIX_E2EE_MODE` set
 to `required`.
 
 ## Federation (beeper.com only, MVP)
