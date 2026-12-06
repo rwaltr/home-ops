@@ -45,8 +45,8 @@ mise run flatcar:clean test
 
 - Destructive tasks (`flatcar:clean`, `tf:apply`) prompt for confirmation before running.
 - `[hostname]` args default to `mouse` (`FLATCAR_HOST` env var overrides).
-- `tf:plan`/`tf:apply` take a workspace (`cloudflare|backblaze|tf-cloud`) and pass extra
-  args through to terraform: `mise run tf:plan cloudflare -target=x`.
+- `tf:plan`/`tf:apply` take a stack (`bootstrap|cloudflare|tailscale|tf-cloud`) and pass extra
+  args through to cdktn: `mise run tf:apply cloudflare -- --auto-approve`.
 - Shared shell helpers live in `.mise/lib/common.sh` — includes `log`/`die` and
   `download_artifact <url> <sha256|sha512|https-checksum-url> <dest>`
   (checksum-verified atomic downloads; use it for all artifact downloads instead of

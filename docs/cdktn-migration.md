@@ -1,121 +1,112 @@
-# Migrating Terraform to CDK Terrain (cdktn) — assessment
+# Terraform as CDK Terrain (cdktn)
 
-What it would take to replace `infra/terraform/` HCL with [CDK Terrain](https://cdktn.io/docs)
-(a.k.a. CDKTN, the community successor to CDKTF), based on a spike run on 2026-11-09
-against the live workspaces. Verdict: **feasible and non-destructive, roughly one day
-of work**, gated on one clean `plan` per workspace.
+`infra/terraform/` HCL became TypeScript stacks in `infra/cdktn/` using
+[CDK Terrain](https://cdktn.io/docs). State did not move. Every stack reuses its
+existing HCP Terraform workspace, so the same state, locking and history carry over.
 
-## What is actually there
+Tracking issue for what comes next (Flux reconciling these stacks): #1203.
 
-| workspace  | HCL | providers (binding source)                                                 | state instances |
-| ---------- | --- | -------------------------------------------------------------------------- | --------------- |
-| bootstrap  | 245 | tailscale 0.29.3, onepassword 3.4.1, cloudflare 5.28.1 (no prebuilt for 2) | 10              |
-| cloudflare | 619 | cloudflare 5.28.1 (prebuilt `@cdktn/provider-cloudflare`), icco/porkbun    | 126 (48 addrs)  |
-| tailscale  | 75  | tailscale 0.29.3 (no prebuilt)                                             | 4               |
-| tf-cloud   | 65  | hashicorp/tfe 0.81.0 (no prebuilt)                                         | 7               |
+## Layout
 
-1152 lines of HCL total. Every workspace already uses an HCP Terraform `cloud {}`
-backend with a single named workspace (`*-provisioner`), so there is no local state to
-relocate. `tf-cloud` manages the other three TFC workspaces — the only ordering
-constraint is that it must not be the first workspace converted.
-
-Prebuilt provider packages exist only for cloudflare. tailscale, onepassword, tfe and
-porkbun have to be generated locally by `cdktn get` (jsii codegen, minutes, cached).
-
-## What the spike proved
-
-Run in `/tmp/spike`; no changes were applied to any workspace.
-
-1. **Conversion works.** `cdktn init --template=typescript --from-terraform-project <dir>`
-   converted the tailscale and cloudflare workspaces verbatim, including the commented-out
-   block in `public.tf`, `locals`, `data` sources, `jsonencode`, and the
-   `overrideLogicalId("...")` calls that keep every resource name identical.
-2. **Addresses match the live state.** After the four hand fixes below, the cloudflare
-   stack synthesizes to exactly the same 48 resource-level addresses as
-   `terraform state list` (126 instances, `for_each` keys included).
-3. **State continuity works.** `CloudBackend` +
-   `NamedCloudWorkspace("tailscale-provisioner")` reuses the existing TFC workspace;
-   `cdktn diff` in the converted project reported `No changes. Your infrastructure
-matches the configuration.` for the tailscale workspace.
-4. **Secrets stay out of synth.** Provider credentials keep arriving as env vars from
-   the per-workspace `fnox get` case statements in `.mise/tasks/tf/{plan,apply}`. Nothing
-   in the converted code reads a secret at synth time, so `cdktf.out` holds no secret.
-
-## The hand work (all found, all small)
-
-1. **`for_each` on a map is converted wrong.** The converter emits
-   `TerraformIterator.fromList(Token.asAny(map))`, which synthesizes
-   `for_each = toset(map)` — the instance keys become the map _values_, so Terraform would
-   destroy and recreate every instance. Fix: `TerraformIterator.fromMap(map)`.
-   Hits `cloudflare/zone_settings.tf` (3 resources, 126 instances).
-2. **`for_each` on a data source is converted wrong.** `TerraformIterator.fromList(dataSource)`
-   aborts synth with `Unable to resolve object tree with circular reference ... over 200`.
-   Fix: `TerraformIterator.fromDataSources(dataSource)`.
-   Hits `cloudflare/porkbun.tf` (`data.cloudflare_zone.porkbun`, `porkbun_domain_nameservers.domain`).
-   `for_each = toset(list)` (the common case) converts correctly as-is.
-3. **`file("${path.module}/…")` is emitted as a dangling path.** The converter keeps
-   `Fn.file("${path.module}/policy.hujson")` but does not move the file (documented
-   limitation). Fix: `TerraformAsset` + `Fn.file(asset.path)`; verified staged to
-   `cdktf.out/stacks/<stack>/assets/policy/<hash>/policy.hujson` and planned clean.
-   Hits `tailscale/acl.tf`.
-4. **The `cloud {}` backend is not carried over.** Add one `CloudBackend` block per stack,
-   named after the existing workspace. Without it the stack defaults to local state, and a
-   plan would propose creating everything from scratch.
-5. **Cosmetic converter output** needing a pass: duplicate `import { Construct }`,
-   `Fn.lookupNested(myDomains, ['"prof"'])` for a plain map lookup, singleton objects
-   rewritten as lists (`security_header: [{ strict_transport_security: [{...}] }]`),
-   and `sendUsageTelemetry: true` in the generated `cdktf.json`, which should be `false`.
-
-Not tested in the spike, check during conversion: whether the converter preserves
-`lifecycle { create_before_destroy = true }` on the two `cloudflare_account_token`
-resources (`bootstrap/cloudflare-tokens.tf`). It is expressible in CDKTN either way.
-
-## Shape of the end state
-
-```
+```text
 infra/cdktn/
-  cdktf.json        # terraformProviders for all five providers, sendUsageTelemetry: false
-  package.json
-  main.ts           # 4 stacks: bootstrap, cloudflare, tailscale, tfcloud-provision
-  stack/…           # one file per stack, each with its own CloudBackend
-  policy.hujson     # stays next to the stack that reads it, staged with TerraformAsset
+  cdktf.json          # provider pins (the only place versions live), telemetry off
+  package.json        # cdktn, constructs, typescript, tsx
+  main.ts             # the app: one stack per HCP Terraform workspace
+  policy.hujson       # tailnet policy, staged into the tailscale stack as an asset
+  stacks/
+    tailscale.ts      # tailscale-provisioner
+    cloudflare.ts     # cloudflare-provisioner
+    tf-cloud.ts       # tfcloud-provision (creates the other three workspaces)
+    bootstrap.ts      # bootstrap-provisioner (credentials into 1Password)
+  constructs/
+    migadu-email.ts   # the shared Migadu DNS records, applied to each zone
+    minted-login.ts   # a generated credential written to a 1Password login
 ```
 
-One app, four stacks, each stack named after its existing HCP Terraform workspace, so
-`infra/cdktn` is a drop-in replacement for `infra/terraform` — the same state, one
-workspace at a time. `cdktf.out` and `.gen` are gitignored, so `cdktn get` has to run
-wherever `synth` runs (local and CI).
+`.gen/`, `cdktf.out/` and `node_modules/` are gitignored. `mise run tf:init` rebuilds them.
 
-## Repo plumbing to change
+## Running it
 
-- `.mise.toml`: add `node` (CDKTN needs >= 22.23.4; the repo currently just inherits
-  node 26.0.0-alpha from the global mise config) and `npm:cdktn-cli`. Keep `terraform` —
-  CDKTN shells out to it for `get`/`diff`/`deploy`.
-- `.mise/tasks/tf/*`: `plan`/`apply` become `cdktn diff <stack>` / `cdktn deploy <stack>`
-  with the same per-workspace `fnox get` case statements. `fmt`/`init`/`validate`/`check`
-  become `cdktn get` + `tsc --noEmit` (+ `npm test` if snapshot tests are wanted).
-- `hk.pkl`: the `tflint` step loses its files (`**/*.tf`); either drop it or point it at
-  the synthesized JSON in `cdktf.out`. `trivy config` no longer sees HCL — decide
-  separately whether to scan it against synthesized plans.
-- Renovate has no terraform manager config today, so nothing to rewire; add npm coverage
-  for `@cdktn/provider-*` and the `cdktf.json` `terraformProviders` constraints, which are
-  now the only place provider versions are pinned (`.terraform.lock.hcl` moves into the
-  gitignored `cdktf.out`).
-- Docs: `docs/tailscale.md` (the `terraform import tailscale_acl.tailnet acl` line),
-  `docs/secrets.md` (two `terraform -chdir=` invocations), `README.md`, `AGENTS.md`.
+The task names did not change. They call `cdktn` now.
 
-## Risk
+| Task                        | Runs                               |
+| --------------------------- | ---------------------------------- |
+| `mise run tf:init`          | `npm ci`, then `cdktn get`         |
+| `mise run tf:validate`      | `tsc --noEmit`, then `cdktn synth` |
+| `mise run tf:check`         | init and validate                  |
+| `mise run tf:plan <stack>`  | `cdktn diff <stack>`               |
+| `mise run tf:apply <stack>` | `cdktn deploy <stack>`             |
 
-The whole risk is a `for_each` key or resource address drifting: that silently turns a
-migration into a destroy/recreate of live DNS records, Tailscale policy, the two
-cloudflare account tokens and — worst case — three `onepassword_item` resources.
-Guardrails:
+`<stack>` is `bootstrap`, `cloudflare`, `tailscale` or `tf-cloud`. Extra arguments go
+after `--`. Credentials still come from per-stack `fnox get` calls in
+`.mise/tasks/tf/{plan,apply}`. Nothing reads a secret at synth time, so `cdktf.out` holds
+none.
 
-- Convert and check **one workspace at a time**, in this order: tailscale, cloudflare,
-  tf-cloud, bootstrap (1Password items last).
-- Gate each on a clean plan against the existing TFC workspace. `terraform state list`
-  vs. the synthesized JSON address set is a fast pre-check, and `cdktn diff` is the
-  real one.
-- Keep the HCL on `main` until every workspace plans clean. Both configs share the same
-  TFC workspaces, so only one of them may be applied at a time; `git revert` is the
-  rollback.
+Tools come from `.mise.toml`: `node` 24 and `npm:cdktn-cli`. CDKTN needs node 22.23.4 or
+newer. `terraform` stays, because `cdktn` shells out to it.
+
+## What carried over, and how
+
+- **Addresses.** Every resource sets `overrideLogicalId` to its HCL name. Constructs
+  change the construct path but not the Terraform address, so state still matches. A drift
+  here would recreate live resources, so check it first on any refactor:
+  `terraform state list` against the keys in `cdktf.out/stacks/<stack>/cdk.tf.json`.
+- **Backend.** One `CloudBackend` per stack, named after the workspace. Without it a stack
+  defaults to local state and plans to create everything.
+- **`policy.hujson`.** `TerraformAsset` copies it into the stack's `assets/` folder and
+  `Fn.file` reads it from there.
+- **`moved` blocks.** Dropped. They belonged to the Cloudflare provider v4 to v5 migration
+  and the state already holds the new addresses.
+
+## Traps found while porting
+
+These hit the converter and hand-written code alike.
+
+1. **`for_each` on a map.** `TerraformIterator.fromList(map)` synthesizes `toset(map)`, so
+   the instance keys become the values and every instance is recreated. Use
+   `TerraformIterator.fromMap`. It applies to `zoneSettings` in `stacks/cloudflare.ts`.
+2. **`for_each` on a data source.** `fromList(dataSource)` aborts synth with a circular
+   reference error. Use `TerraformIterator.fromDataSources`.
+3. **A raw `${...}` inside a function.** Wrapping a raw interpolation in `Fn.one` or
+   `Fn.jsonencode` nests it and synth warns it is not supported. Build the expression with
+   `forExpressionForList` instead.
+4. **A missing provider block.** Synth fails with "Found resources without a matching
+   provider construct". `random` needs `new RandomProvider(...)` even with no settings.
+5. **`cdktn deploy` has no `-replace`.** To replace one resource, run `terraform apply
+-replace=...` in `cdktf.out/stacks/<stack>` with the stack's credentials exported.
+   `docs/secrets.md` has the case for the Cloudflare tokens.
+
+## Verification
+
+Each stack was gated on `cdktn diff` reporting no changes against its live workspace
+before the HCL was deleted:
+
+| Stack        | Resource addresses | Instances refreshed |
+| ------------ | ------------------ | ------------------- |
+| `tailscale`  | 4                  | 4                   |
+| `cloudflare` | 48                 | 120                 |
+| `tf-cloud`   | 7                  | 6                   |
+| `bootstrap`  | 26                 | 22                  |
+
+`tailscale` also ran a no-op `cdktn deploy`. No stack has had a deploy that changed
+anything. The first real change goes through the normal plan first.
+
+Moving `policy.hujson` changed one value, `acls_external_link`, from the old
+`infra/terraform/...` path to `infra/cdktn/policy.hujson`. That is the only planned change.
+The plan also lists `regional_routing_on` and `route_selection` as `(known after apply)`.
+The provider recomputes those on any in-place update, so they are not edits.
+
+## Rollback
+
+`git revert` the removal of `infra/terraform/` and run `mise run tf:plan` with the old
+tasks. Both configurations target the same HCP workspaces, so only one may apply at a time.
+
+## Not done
+
+- `tflint` was removed. It had nothing left to read. `trivy config` no longer sees HCL and
+  scans the repo's other IaC only. Scanning the synthesized JSON is undecided.
+- Renovate has no manager for `cdktf.json` provider pins. They are the only place provider
+  versions live now, so a bump is manual until a custom manager is added.
+- `.terraform.lock.hcl` files went with the HCL. `cdktn` writes a lock file per synthesized
+  stack under `cdktf.out`, which is gitignored.

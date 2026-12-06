@@ -27,23 +27,23 @@ description: "Troubleshoot common home-ops failures: mise task errors, Flatcar/B
   (this repo); the 1Password bootstrap token is in the OS keychain under service `fnox`
 - `1Password: item ... does not have a field ...` means the item/field path is wrong
   (`op://<vault>/<item>/<field>`), not an auth failure
-- The `tf:*` tasks run `terraform` directly with only `CLOUDFLARE_API_TOKEN`,
+- The `tf:*` tasks run `cdktn` (which runs `terraform`) with only `CLOUDFLARE_API_TOKEN`,
   `PORKBUN_API_KEY` and `PORKBUN_SECRET_KEY` exported — they deliberately do not
   inherit the whole fnox environment (provider plugins are third-party binaries)
 
 ## Terraform state issues
 
-- Check the workspace is correct (`mise run tf:plan <workspace>`)
+- Check the stack is correct (`mise run tf:plan <stack>`)
 - Ensure the Terraform Cloud connection is up
-- Verify provider versions match and re-run `mise run tf:init` if the lock/init is stale
+- Provider versions are pinned in `infra/cdktn/cdktf.json`. Re-run `mise run tf:init` if the generated bindings in `.gen` are stale
 - A workspace lock in HCP Terraform blocks every plan/apply; unlock it in the
   TFC UI or `POST /api/v2/workspaces/<id>/actions/unlock`
-- Providers: `cloudflare/cloudflare` (v5), `icco/porkbun`; both are pinned in
-  `.terraform.lock.hcl` — run `terraform init -upgrade` after any version bump
+- Providers: `cloudflare/cloudflare` (v5), `icco/porkbun`, `tailscale/tailscale`,
+  `1password/onepassword`, `hashicorp/tfe`, `hashicorp/random`, all pinned in `cdktf.json`
 - The cloudflare v5 migration is done: `cloudflare_record` is now
   `cloudflare_dns_record` and the old `cloudflare_zone_settings_override` was
   replaced by one `cloudflare_zone_setting` per setting (`for_each` over
-  `local.zone_settings` in `zone_settings.tf`). If a plan reports "no schema
+  `zoneSettings` in `stacks/cloudflare.ts`). If a plan reports "no schema
   available for cloudflare_zone_settings_override", the v4 resource is still in
   state — remove it with `terraform state rm` while the v4 provider is installed
 - Use the mise `tf:*` tasks rather than raw `terraform` where a task exists

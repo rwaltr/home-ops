@@ -34,11 +34,9 @@ export class TailscaleStack extends TerraformStack {
     // The tailnet is not set: omitting it uses the tailnet that owns the credential.
     new TailscaleProvider(this, "tailscale", {});
 
-    // shortcut: policy.hujson is still read from infra/terraform/tailscale while
-    // the HCL exists, so there is one copy. Move it next to this stack when the
-    // HCL is deleted.
+    // Staged into the stack's assets/ folder, which is where Terraform reads it.
     const policy = new TerraformAsset(this, "policy", {
-      path: path.resolve(__dirname, "../../terraform/tailscale/policy.hujson"),
+      path: path.resolve(__dirname, "../policy.hujson"),
     });
 
     // Owns the WHOLE policy file: the API replaces it wholesale. Do not set
@@ -66,7 +64,7 @@ export class TailscaleStack extends TerraformStack {
       // Stops the console editing the policy file by hand, and links to where it lives.
       aclsExternallyManagedOn: true,
       aclsExternalLink:
-        "https://github.com/rwaltr/home-ops/blob/main/infra/terraform/tailscale/policy.hujson",
+        "https://github.com/rwaltr/home-ops/blob/main/infra/cdktn/policy.hujson",
       // Certificates for *.<tailnet>.ts.net. Tailscale publishes machine names on a
       // public Certificate Transparency ledger when this is on.
       httpsEnabled: true,

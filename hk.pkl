@@ -59,12 +59,6 @@ local fast = new Mapping<String, Step> {
 // Slower repo-wide analysis. Runs in `mise run lint` and CI, not on commit.
 local slow = new Mapping<String, Step> {
     ["zizmor"] = Builtins.zizmor
-    // tflint works per module, not per file. No `batch`: hk would split the
-    // files across parallel invocations and lint the same module repeatedly.
-    ["tflint"] {
-        glob = "**/*.tf"
-        check = "for d in $(dirname {{files}} | sort -u); do tflint --chdir \"$d\" || exit 1; done"
-    }
     // trivy scans IaC trees, so it always runs repo-wide.
     ["trivy"] {
         check = "trivy config --quiet --severity HIGH,CRITICAL --exit-code 1 --skip-dirs .vm --ignorefile .github/linters/trivyignore.yaml ."

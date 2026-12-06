@@ -477,7 +477,7 @@ spec:
       #
       # kubesearch is deliberately absent: its bearer token does not exist yet
       # (Terraform mint), and naming it here would leave the gateway unable to
-      # authenticate to itself. Add it when infra/terraform/bootstrap lands.
+      # authenticate to itself. Add it when infra/cdktn/stacks/bootstrap.ts lands.
       mcp:
         gateways: [mcp-public, internal, mcp-oauth]
         prefixMode: conditional

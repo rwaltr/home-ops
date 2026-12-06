@@ -53,7 +53,7 @@ contract in `app/externalsecret.yaml`:
   confirmations — required in HTTP mode even read-only)
 - `mcptoken` is **not** on this item. The inbound bearer token is a _generated_
   credential, so it is minted by Terraform into its own item `microtik-mcp`
-  (`infra/terraform/bootstrap/mikrotik-mcp.tf`), where it lives in the login's
+  (`infra/cdktn/stacks/bootstrap.ts`), where it lives in the login's
   `password` field — the only top-level shape the 1Password provider can write and
   External Secrets can read back. The ExternalSecret reads both items.
 

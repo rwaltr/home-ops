@@ -231,7 +231,7 @@ hostname split would not be, since the `Host` header is client-controlled.
 `mode: strict` matters. The default is `optional`, which validates a key when one
 is present and lets unauthenticated requests through.
 
-Keys are minted by `infra/terraform/bootstrap/agentgateway-clients.tf` into the
+Keys are minted by `infra/cdktn/stacks/bootstrap.ts` into the
 `home-ops` vault — one item per client, consumed as `keys[].key` by environment
 substitution. A key's `metadata` carries the client identity, and that becomes the
 CEL variable `apiKey.client`, which the model allow-lists and the MCP

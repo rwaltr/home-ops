@@ -49,8 +49,7 @@ uv = "latest"
 "pipx:yamllint" = "latest"
 typos = "latest"
 
-# Security & IaC analysis — hk.pkl `slow` steps and CI
-tflint = "latest"
+# Security analysis — hk.pkl `slow` steps and CI
 trivy = "latest"
 gitleaks = "latest"
 
@@ -68,7 +67,7 @@ pkl = "latest"
 # Tips:
 #   - View dependency tree: mise tasks deps flatcar:bootstrap
 #   - Watch for changes:   mise watch flatcar:build
-#   - Pass extra args to underlying tools: mise run tf:plan cloudflare -- -target=x
+#   - Pass extra args to underlying tools: mise run tf:apply cloudflare -- --auto-approve
 #   - Destructive tasks (flatcar:clean, tf:apply) prompt for confirmation
 
 [env]

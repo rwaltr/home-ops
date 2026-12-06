@@ -71,7 +71,7 @@ export class BootstrapStack extends TerraformStack {
     // together if Tailscale Services is ever wanted.
     //
     // tags is not optional: tag:k8s-operator must own tag:k8s in the policy file
-    // (infra/terraform/tailscale/policy.hujson) or device creation fails later.
+    // (infra/cdktn/policy.hujson) or device creation fails later.
     const operator = new OauthClient(this, "operator", {
       // Capped at 50 characters, and Tailscale rejects punctuation here.
       description: "mouse k8s operator - home-ops repo",
