@@ -27,18 +27,14 @@ HMAC key injected from Secrets; secret values are not checked into git.
 ## Bootstrap and restore
 
 The cluster comes from the shared `components/cnpg/pg18` template
-(`docs/postgres.md`), with `components/cnpg/initdb` listed after it in `ks.yaml`
-so the first sync creates an empty `invidious` database without
-`mise run cnpg:seed`. WAL archives to `s3://cnpg/invidious-postgres-pg18`.
+(`docs/postgres.md`). It was first created empty with `components/cnpg/initdb`,
+which has since been removed from `ks.yaml` now that a base backup exists.
+WAL archives to `s3://cnpg/invidious-postgres-pg18`.
 
-**After the first base backup lands, remove `../../../../components/cnpg/initdb`
-from `ks.yaml`.** Left on, a rebuilt cluster would start empty instead of
-restoring. The `PostgresInitdbBootstrap` alert fires after 1h if a backup exists
-and the component is still listed. Check with `kubectl -n default get backups`.
-
-Once `initdb` is removed, disaster recovery needs no edits: delete the Cluster
-and its PVC, then reconcile (see "The cluster always restores from backup" in
-`docs/postgres.md`). No restore has been rehearsed for this app.
+Disaster recovery needs no edits: delete the Cluster and its PVC, then reconcile
+(see "The cluster always restores from backup" in `docs/postgres.md`). No
+restore has been rehearsed for this app. Check backups with
+`kubectl -n default get backups`.
 
 ## Verification after Flux reconciliation
 
