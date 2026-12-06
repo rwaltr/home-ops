@@ -53,7 +53,7 @@ spec:
           app:
             image:
               repository: git.waltr.tech/rwaltr/televec
-              tag: sha-b1fe93702edef784fa927d4c3da37bab9d2e887a@sha256:b3f76cec04f0dfffc95c0308216f74165c759c922a2ad9b18e5480a9f3f65b10
+              tag: sha-2bca412bfccf45b505cb377770b822f284847661@sha256:d6e4e94bc01bd78a595d83b7af1aa3d889819a55b7737a81c686a0a4366e49b6
               # Forgejo outage: a restart reuses the cached image (ADR 0004).
               pullPolicy: IfNotPresent
             args:
@@ -89,6 +89,13 @@ spec:
               MATRIX_BOT_USER_ID: "@televec:matrix.waltr.tech"
               MATRIX_OWNER_IDS: "@rwaltr:matrix.waltr.tech"
               MISE_TRUSTED_CONFIG_PATHS: /data/workspace
+              # Telemetry (televec spike 13). Traces to Tempo over OTLP/HTTP. Metrics
+              # on their own port for the ServiceMonitor, so 8080 stays webhook-only.
+              # Content-free: the daemon drops error text and unknown attribute keys.
+              OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo.o11y.svc.cluster.local:4318
+              OTEL_SERVICE_NAME: televec
+              OTEL_RESOURCE_ATTRIBUTES: deployment.environment.name=kyz,service.namespace=default
+              TELEVEC_METRICS_PORT: &metricsPort 9464
             envFrom:
               - secretRef:
                   name: televec-secret
@@ -147,6 +154,8 @@ spec:
         ports:
           http:
             port: *port
+          metrics:
+            port: *metricsPort
     persistence:
       # Session SQLite, Matrix crypto store (holds the device keys, no
       # passphrase), mise runtime installs, the repo checkouts. Backed up by
