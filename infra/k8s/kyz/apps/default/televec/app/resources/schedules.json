@@ -4,6 +4,8 @@
     { "name": "log-scan", "type": "interval", "everyMs": 21600000 },
     { "name": "forgejo-reconcile", "type": "interval", "everyMs": 900000 },
     { "name": "gateway-probe", "type": "interval", "everyMs": 60000 },
-    { "name": "case-sweep", "type": "daily", "time": "03:00", "timeZone": "America/Chicago" }
-  ]
+    { "name": "case-sweep", "type": "daily", "time": "03:00", "timeZone": "America/Chicago" },
+    { "name": "case-review", "type": "daily", "time": "07:30", "timeZone": "America/Chicago" }
+  ],
+  "idleCloseAfterMs": 604800000
 }

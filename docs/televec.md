@@ -15,7 +15,8 @@ lives in the `televec` repo on Forgejo (`rwaltr/televec`: `SPEC.md`, `GLOSSARY.m
   - the Matrix crypto store, `/data/matrix`, which has no passphrase
   - runtime mise installs and repo checkouts
 - ConfigMap `televec-config`, holding:
-  - `schedules.json`: the five standing Schedules
+  - `schedules.json`: the standing Schedules, including the daily `case-review` at
+    07:30 and a 7-day idle close for `case-sweep`
   - `runbooks.json`: the pre-approved break-glass commands
   - `breakglass-kubeconfig`
 
@@ -126,6 +127,15 @@ kubectl -n default exec deploy/televec -- televec rescue off
 
 Rescue mode turns off Intake, Schedules, Matrix, the PR loop and break-glass. The
 liveness probe runs `televec status`, so a wedged daemon gets restarted.
+
+## Outcomes and self-improvement
+
+Every Case closes with a verdict (televec ADR 0009): succeeded, partial, failed, no_action or handed_off.
+
+- **Grading:** Televec reports its own verdict with `case_close`. Host evidence lowers a hopeful verdict to failed: a failed PR loop, or the same alert firing again within 24h. React 👍 or 👎 on a Case's final Matrix answer to override both. Televec confirms with 📝.
+- **Follow-ups:** `followup_schedule` reopens a Case later with a note, for checks that need time.
+- **Daily review (07:30):** reads unreviewed failed, partial and vetoed verdicts. It fixes causes with `memory_update`, or with one PR to `rwaltr/televec` that touches only `skills/**`. Such a PR merges on kritika's approval, because kritika is an admin collaborator on that repo. Merged skills go live from `/data/skills` without a new image. The review posts its report to the Home room.
+- **Idle Cases:** `case-sweep` closes Cases idle for 7 days. One without a verdict closes as partial.
 
 ## Status page
 
