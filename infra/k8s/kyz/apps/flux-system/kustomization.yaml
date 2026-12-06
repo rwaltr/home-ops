@@ -13,3 +13,4 @@ resources:
   - ./flux-operator/ks.yaml
   - ./konflate/ks.yaml
   - ./tofu-controller/ks.yaml
+  - ./tofu-tailscale/ks.yaml
