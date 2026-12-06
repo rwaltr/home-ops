@@ -24,8 +24,11 @@ local fast = new Mapping<String, Step> {
         check = "gitleaks git --staged --redact --no-banner -c .github/linters/gitleaks.toml"
     }
     ["fix-smartquotes"] = Builtins.fix_smart_quotes
+    // rendered/ is cdktn output, byte-compared by tf:render-check. Formatting it
+    // would make the copy differ from the synthesized file, so it is not formatted.
     ["oxfmt"] {
         glob = List("**/*.yaml", "**/*.yml", "**/*.json", "**/*.md", "**/*.markdown")
+        exclude = List("infra/cdktn/rendered/**")
         check = "oxfmt -c .github/linters/oxfmt.json --check {{files}}"
         fix = "oxfmt -c .github/linters/oxfmt.json {{files}}"
     }

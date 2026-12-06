@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+#MISE description="Fail when committed infra/cdktn/rendered is stale against the TypeScript"
+#MISE depends=["tf:validate"]
+#
+# The tofu-controller applies whatever is committed in rendered/. If a stack changes
+# and rendered/ does not, git and the code disagree. This re-renders from the
+# current TypeScript and compares it with what is committed.
+set -euo pipefail
+
+source "${MISE_PROJECT_ROOT}/.mise/lib/tf-render.sh"
+
+cd "${MISE_PROJECT_ROOT}/infra/cdktn"
+
+fresh=$(mktemp -d)
+diff_out=$(mktemp)
+trap 'rm -rf "${fresh}" "${diff_out}"' EXIT
+
+render_stacks "${fresh}"
+
+if ! diff -r "${fresh}" rendered >"${diff_out}" 2>&1; then
+  echo "rendered/ is stale. Run mise run tf:render, then commit rendered/." >&2
+  head -40 "${diff_out}" >&2
+  exit 1
+fi
+echo "rendered/ matches the synthesized stacks"

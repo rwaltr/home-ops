@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Run all terraform checks (init, validate)"
-#MISE depends=["tf:init", "tf:validate"]
+#MISE description="Run all terraform checks (init, validate, rendered drift)"
+#MISE depends=["tf:init", "tf:validate", "tf:render-check"]
 
 echo "All terraform checks completed"
