@@ -138,6 +138,7 @@ Every Case closes with a verdict (televec ADR 0009): succeeded, partial, failed,
 - **Answers reach their source:** a Forgejo issue Case posts its final answer as an issue comment, unless it already commented there.
 - **Idle pokes:** every 15 minutes, an open Case idle for 1h that waits on nothing gets a check-in: continue, schedule a follow-up, or close. After 2 unanswered check-ins, the host closes it as partial.
 - **Idle Cases:** `case-sweep` closes Cases idle for 7 days. One without a verdict closes as partial.
+- **Grade from the status page:** open a Case at `televec.waltr.tech/case/<id>` and press 👍 Succeeded, 〰️ Partial or 👎 Failed. This works for Cases whose answer never reached Matrix. Grading an open Case closes it.
 - **Status page:** Cases with a pending follow-up are listed under "Follow-ups" with when each is due.
 
 ## Status page
