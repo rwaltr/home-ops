@@ -5,13 +5,10 @@ kind: Kustomization
 metadata:
   name: invidious
 spec:
-  # Postgres comes from the shared template (docs/postgres.md). cnpg/initdb
-  # starts a brand-new database without `mise run cnpg:seed`. REMOVE it once
-  # the first base backup lands, so a rebuilt cluster restores instead of
-  # starting empty (PostgresInitdbBootstrap alerts if it is left on).
+  # Postgres comes from the shared template (docs/postgres.md). The first base
+  # backup exists, so the cluster restores from it when rebuilt.
   components:
     - ../../../../components/cnpg/pg18
-    - ../../../../components/cnpg/initdb
   healthCheckExprs:
     - apiVersion: postgresql.cnpg.io/v1
       kind: Cluster
