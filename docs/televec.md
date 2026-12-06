@@ -85,14 +85,21 @@ Anything that no Runbook covers asks the Owner on Matrix or in the TUI.
 - **Forgejo**: a signed webhook at `televec:8080/webhook/forgejo`, plus the
   15-minute `forgejo-reconcile` Schedule. Its host is in Forgejo's
   `webhook.ALLOWED_HOST_LIST`.
-- **kritika**: reviews Televec's PRs but does not approve them. `televec` is not
-  in kritika's `bots` or its `trusted-authors` expression, so every Televec PR
-  needs `@rwaltr`'s approval, and the PR loop merges after it. This is a
-  deliberate hold on televec ADR 0007 (autonomous merge). kritika's PR #1204
-  review flagged it: an approval rule keyed on the author has no path guard.
-  `approve.when` cannot read changed paths, and Forgejo protected-file patterns
-  would also block Renovate. Revisit with a guard that holds outside the agent
-  before adding `televec` to `bots`.
+- **kritika**: approves Televec's home-ops PRs when its review leaves nothing
+  open at P0/P1. `televec` is in kritika's `bots` and its `trusted-authors`
+  expression. Televec's `pr_await_review` then merges once
+  `Lint / mise run lint (pull_request)` passes. No human step remains. This
+  lifts the hold on televec ADR 0007 (2026-12-06).
+  - **Path guard**: `approve.when` cannot read changed paths. So the guard is
+    in Televec's tool: it never merges a PR touching
+    `infra/k8s/kyz/apps/default/televec/` or `infra/k8s/kyz/apps/kritika/`.
+    `@rwaltr` merges those.
+  - **Accepted gap**: a shell with the bot token can merge around the tool.
+    Forgejo `protected_file_patterns` would close it. It would also block
+    Renovate's kritika bumps and Televec's own digest bumps for every account.
+    The Owner accepted this gap, as kritika's PR #1204 review flagged it.
+  - **televec repo**: PRs to `rwaltr/televec` stay Owner-only. kritika is not
+    installed there.
 
 ### Forgejo setup (done 2026-12-06)
 
