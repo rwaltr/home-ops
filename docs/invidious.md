@@ -23,6 +23,36 @@ external gateway. The deployment is declared in
 The pod builds `INVIDIOUS_CONFIG` at startup from the database credentials and
 HMAC key injected from Secrets; secret values are not checked into git.
 
+## Restore
+
+The cluster bootstraps with `initdb` and archives WAL to
+`s3://cnpg/invidious-postgres-pg18`. The
+`cnpg.io/skipEmptyWalArchiveCheck` annotation is deliberately absent, so a
+rebuilt initdb cluster refuses to archive over an existing prefix instead of
+overwriting the old base backups.
+
+To restore from Barman, first change `bootstrap.initdb` in `app/postgres.yaml`
+to:
+
+```yaml
+bootstrap:
+  recovery:
+    source: invidious-postgres
+    database: invidious
+    owner: invidious
+```
+
+Keep the existing `externalClusters` stanza. Suspend the `invidious`
+Kustomization, delete the Cluster and its PVC, resume it, and let CNPG recover
+from the prefix above.
+
+The recovered cluster still archives to `invidious-postgres-pg18`, a prefix that
+is no longer empty, so CNPG's empty-archive check may block WAL archiving. If it
+does, either set a new `serverName` in the `plugins` parameters (the old one
+stays in `externalClusters` for the restore), or temporarily add the
+`cnpg.io/skipEmptyWalArchiveCheck: "enabled"` annotation. This behaviour is
+unverified here; no restore has been rehearsed for this app.
+
 ## Verification after Flux reconciliation
 
 ```sh
