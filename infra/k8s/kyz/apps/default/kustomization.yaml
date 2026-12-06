@@ -34,7 +34,6 @@ resources:
   - ./recyclarr/ks.yaml
   - ./unmanic/ks.yaml
   - ./degoog/ks.yaml
-  - ./invidious/ks.yaml
   - ./hermes/ks.yaml
   - ./hermes-personal/ks.yaml
   - ./televec/ks.yaml
