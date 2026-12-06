@@ -135,7 +135,10 @@ Every Case closes with a verdict (televec ADR 0009): succeeded, partial, failed,
 - **Grading:** Televec reports its own verdict with `case_close`. Host evidence lowers a hopeful verdict to failed: a failed PR loop, or the same alert firing again within 24h. React 👍 or 👎 on a Case's final Matrix answer to override both. Televec confirms with 📝.
 - **Follow-ups:** `followup_schedule` reopens a Case later with a note, for checks that need time.
 - **Daily review (07:30):** reads unreviewed failed, partial and vetoed verdicts. It fixes causes with `memory_update`, or with one PR to `rwaltr/televec` that touches only `skills/**`. Such a PR merges on kritika's approval, because kritika is an admin collaborator on that repo. Merged skills go live from `/data/skills` without a new image. The review posts its report to the Home room.
+- **Answers reach their source:** a Forgejo issue Case posts its final answer as an issue comment, unless it already commented there.
+- **Idle pokes:** every 15 minutes, an open Case idle for 1h that waits on nothing gets a check-in: continue, schedule a follow-up, or close. After 2 unanswered check-ins, the host closes it as partial.
 - **Idle Cases:** `case-sweep` closes Cases idle for 7 days. One without a verdict closes as partial.
+- **Status page:** Cases with a pending follow-up are listed under "Follow-ups" with when each is due.
 
 ## Status page
 
