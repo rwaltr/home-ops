@@ -6,6 +6,10 @@ apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: invidious
+  annotations:
+    # Preserve the shell variables in args; Flux postBuild substitution is
+    # needed for the CNPG resources but must not rewrite this HelmRelease.
+    kustomize.toolkit.fluxcd.io/substitute: disabled
 spec:
   chartRef:
     kind: OCIRepository
