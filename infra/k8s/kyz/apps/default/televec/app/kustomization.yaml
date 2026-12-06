@@ -8,6 +8,7 @@ resources:
   - ./network-policy.yaml
   - ./ocirepository.yaml
   - ./rbac.yaml
+  - ./servicemonitor.yaml
 # Schedules and Runbooks are validated by the daemon on load. A Runbook file that
 # fails to parse matches nothing, so every break-glass request asks the Owner.
 configMapGenerator:

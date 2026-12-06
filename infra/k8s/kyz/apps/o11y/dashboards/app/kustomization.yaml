@@ -9,5 +9,6 @@ configMapGenerator:
     files:
       - network-logs.json=./network-logs.json
       - traces.json=./traces.json
+      - televec.json=./televec.json
 generatorOptions:
   disableNameSuffixHash: true

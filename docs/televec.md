@@ -94,14 +94,19 @@ Anything that no Runbook covers asks the Owner on Matrix or in the TUI.
   would also block Renovate. Revisit with a guard that holds outside the agent
   before adding `televec` to `bots`.
 
-### One-time Forgejo setup (after the pod is up)
+### Forgejo setup (done 2026-12-06)
 
-1. Add `televec` as a write collaborator on `rwaltr/home-ops`.
-2. Add a Gitea-type webhook on `rwaltr/home-ops`:
-   - URL `http://televec.default.svc.cluster.local:8080/webhook/forgejo`
-   - secret: field `webhook_secret` of `televec-forgejo`
-   - events: issues, issue comments, pull requests, pull request reviews and
-     comments, and statuses
+- `televec` is a write collaborator on `rwaltr/home-ops` and `rwaltr/televec`.
+  Branch protection on both `master` branches binds it: only `rwaltr` pushes,
+  1 approval, and the repo's required check (`Lint / mise run lint
+(pull_request)` or `CI / test, lint, typecheck (pull_request)`).
+- Each repo has a Forgejo-type webhook (Televec reads `X-Forgejo-*` headers):
+  - URL `http://televec.default.svc.cluster.local:8080/webhook/forgejo`
+  - secret: field `webhook_secret` of `televec-forgejo`
+  - events: issues, issue assign, issue comments, pull requests, PR comments,
+    review approved/rejected/comment, PR sync, and statuses
+- Forgejo's hook `last_status` stays null even after a delivery succeeds. Check
+  delivery in the Televec log (`Forgejo pull_request delivery was accepted`).
 
 ## TUI and rescue
 
@@ -114,6 +119,22 @@ kubectl -n default exec deploy/televec -- televec rescue off
 
 Rescue mode turns off Intake, Schedules, Matrix, the PR loop and break-glass. The
 liveness probe runs `televec status`, so a wedged daemon gets restarted.
+
+## Observability
+
+- Dashboard: Grafana, folder o11y, **Televec** (uid `televec`). JSON at
+  `infra/k8s/kyz/apps/o11y/dashboards/app/televec.json`.
+- Metrics: `/metrics` on port 9464, scraped by the `televec` ServiceMonitor. The
+  NetworkPolicy admits only Prometheus on that port. Series: `pi_ai_*` (model
+  requests, latency, tokens, cost per real provider), `pi_durable_*` (phases,
+  tasks, reports), and `televec_*` (cases opened/resolved, model fallback, tool
+  calls, PR loop outcomes, intake deliveries).
+- Traces: OTLP/HTTP to `tempo.o11y:4318`, service `televec`. One trace per
+  submission, with model calls and tool calls nested under it.
+- Content-free by design: the daemon drops provider error text and any attribute
+  key outside the pi schemas and `televec.*`. Labels never carry a Case id.
+- Unset `OTEL_EXPORTER_OTLP_ENDPOINT` and `TELEVEC_METRICS_PORT` to turn it off.
+  Rescue mode never starts it. A down Tempo only logs, at most once a minute.
 
 ## Cutover from Hermes
 

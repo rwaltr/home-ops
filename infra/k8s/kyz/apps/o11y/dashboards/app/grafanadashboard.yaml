@@ -32,3 +32,21 @@ spec:
   configMapRef:
     name: o11y-dashboards
     key: traces.json
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/grafana.integreatly.org/grafanadashboard_v1beta1.json
+# Televec agent: Cases, model calls, tools, PR loops. Metrics from its
+# /metrics (ServiceMonitor in apps/default/televec), traces from Tempo. The
+# JSON is generated; televec docs/spikes/13-otel-grafana.md has the design.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: televec
+spec:
+  allowCrossNamespaceImport: true
+  folder: o11y
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana
+  configMapRef:
+    name: o11y-dashboards
+    key: televec.json
