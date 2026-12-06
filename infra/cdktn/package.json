@@ -1,0 +1,23 @@
+{
+  "name": "home-ops-cdktn",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Terraform workspaces for home-ops, written with CDK Terrain. See docs/cdktn-migration.md.",
+  "scripts": {
+    "get": "cdktn get",
+    "synth": "cdktn synth",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "cdktn": "0.25.2",
+    "constructs": "^10.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0"
+  },
+  "engines": {
+    "node": ">=22.23.4"
+  }
+}
