@@ -1,0 +1,12 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./credentials.yaml
+  - ./helmrelease.yaml
+  - ./helmrepository.yaml
+  - ./http-route.yaml
+  - ./network-policy.yaml
+  - ./postgres.yaml
+  - ./pvc.yaml

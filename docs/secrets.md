@@ -20,16 +20,40 @@ references in `fnox.toml` and values in 1Password — never in git.
 
 ## Who writes what
 
-| Written by                                  | Examples                                                                                                                                         |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **You**, by hand in 1Password               | the Cloudflare account token, the OpenRouter key, the Pushover user key, the GitHub App keys, the Reolink and Soulseek logins                    |
-| **Terraform**, `infra/terraform/bootstrap/` | the Tailscale operator's OAuth client, the cluster's Cloudflare DNS tokens, the MikroTik MCP server's bearer token, CLIProxyAPI's front-door key |
-| **External Secrets**, in the cluster        | Homepage's session cookie secret, FreshRSS's OIDC crypto key — see below                                                                         |
+| Written by                                       | Examples                                                                                                                                         |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **You**, by hand in 1Password                    | Cloudflare, OpenRouter, Pushover, GitHub App, Reolink, Soulseek                                                                                  |
+| **Terraform**, `infra/cdktn/stacks/bootstrap.ts` | the Tailscale operator's OAuth client, the cluster's Cloudflare DNS tokens, the MikroTik MCP server's bearer token, CLIProxyAPI's front-door key |
+| **External Secrets**, in the cluster             | Homepage's session cookie secret, FreshRSS's OIDC crypto key, and Kept, RustFS and AudioMuse credentials — see below                             |
 
 `bootstrap` is the only project that holds `OP_SERVICE_ACCOUNT_TOKEN`, and the
 only thing in the repo that writes to 1Password. It cannot create the credential
 it authenticates as, so that one is hand-made — see `docs/tailscale.md` for the
 one-time step.
+
+## Kept, the shared RustFS and AudioMuse
+
+These apps need **no 1Password items**. Every credential is generated in the
+cluster by a `Password` generator, as for Homepage and FreshRSS, because nothing
+outside the cluster has to read them at creation. `refreshInterval: "0"` on each
+ExternalSecret keeps a value from re-minting on every reconcile.
+
+| Secret                           | Generator                                           | Consumer                                                       |
+| -------------------------------- | --------------------------------------------------- | -------------------------------------------------------------- |
+| `kept-db-roles`                  | `kept-db-roles` (4 keys, hex)                       | Kept's four CNPG logins                                        |
+| `kept-postgres-superuser`        | `kept-postgres-superuser` (hex)                     | CNPG superuser and the chart's roles Job                       |
+| `kept-keys`                      | `kept-keys` (`KEPT_SECRET_KEY`, `KEPT_AUTH_SECRET`) | Kept's master key and sign-in secret                           |
+| `rustfs-credentials`             | `rustfs-root` (`ACCESS`, `SECRET`, hex)             | Root login of the shared RustFS                                |
+| `audiomuse-postgres-credentials` | `audiomuse-postgres-password` (hex)                 | CNPG initdb owner for AudioMuse                                |
+| `s3-<consumer>`                  | `s3-<consumer>` (one pair per consumer)             | A consumer's keypair; `rustfs-provisioner` creates the account |
+
+**Export `kept-keys` once, off the cluster.** The rest are safe to lose: deleting a
+Secret mints a new one and the consumer picks it up. `kept-keys` is not, because it
+is the master key. Losing it makes everything Kept encrypted unreadable.
+
+Copy it into 1Password by hand after first reconcile, labelled `kept-keys`, so a
+rebuilt cluster can restore the same value. A consumer's keypair is also
+read from its `s3-<consumer>` Secret once, to enter it into the client.
 
 **That account needs read _and write_ on the vault.** Reading is the everyday case
 (`secrets:verify`, `op` lookups) and read-only access satisfies all of it, so a
@@ -94,11 +118,11 @@ therefore in Terraform, with the manual apply that implies.
 
 ### Running an apply without a human
 
-`mise run tf:apply` asks for confirmation and Terraform asks again, so a
+`mise run tf:apply` asks for confirmation and `cdktn deploy` asks again, so a
 non-interactive apply (CI, an agent) has to answer both:
 
 ```bash
-MISE_YES=1 TF_CLI_ARGS_apply=-auto-approve mise run tf:apply <workspace>
+MISE_YES=1 mise run tf:apply <stack> -- --auto-approve
 ```
 
 Without the second, the run aborts before changing anything with
@@ -106,7 +130,7 @@ Without the second, the run aborts before changing anything with
 into `head` or anything else that exits early — the SIGPIPE kills it mid-plan and
 the cloud backend keeps the state lock, which then blocks every later command.
 Redirect to a file and read the file. A lock you own clears with
-`terraform force-unlock` given the **workspace path** (`<org>/<workspace>`) as the
+`terraform force-unlock` (run in `infra/cdktn/cdktf.out/stacks/<stack>`) given the **workspace path** (`<org>/<workspace>`) as the
 id, not the UUID the error also prints.
 
 ## Checking it
@@ -119,6 +143,18 @@ Derives every referenced item and field from the ExternalSecret manifests (so it
 cannot drift from them) and checks each one against the vault. It prints labels
 only, never values, and reports missing items, mistyped or empty fields, and
 template references that nothing provides.
+
+Two rules decide what it looks at, and both exist because the obvious version
+reports problems nobody can fix:
+
+- **Enabled Kustomizations only.** An app the repo disabled keeps its manifests
+  and only loses its line in the parent `kustomization.yaml` (`slskd` today). The
+  task reads the parsed `resources:` lists, so a commented-out app is skipped and
+  its 1Password item is not reported missing.
+- **Generators count as providers.** An ExternalSecret that reads a `Password` or
+  `GithubAccessToken` generator supplies that generator's key (`password`,
+  `token`), which is what its template consumes. A generator kind missing from
+  `generator_keys` in the task is listed as not checked rather than guessed.
 
 It necessarily checks _presence_, not _validity_: an expired or revoked token
 passes. Proving a credential still works means calling the API that consumes it.
@@ -153,7 +189,7 @@ can verify and undo.
 1. `mise run tf:apply bootstrap` — mints both tokens and writes the two items.
 2. Confirm both tokens exist and are active. These are account-owned, so read
    them with the account token instead of revealing the tokens themselves (account
-   id: `infra/terraform/bootstrap/cloudflare-tokens.tf`):
+   id: the `WaltrTech` account in `infra/cdktn/stacks/bootstrap.ts`):
 
    ```bash
    CF=$(fnox get CLOUDFLARE_API_TOKEN)
@@ -203,20 +239,22 @@ can verify and undo.
 
 ### Rotation
 
-Both tokens expire **2027-11-09** (`local.dns_token_expiry`). The date is
+Both tokens expire **2027-11-09** (`dnsTokenExpiry` in `stacks/bootstrap.ts`). The date is
 deliberate — the token being replaced never expired, so nothing would ever have
 prompted this.
 
 - **Extend**: bump the date, `mise run tf:apply bootstrap`. The value is
   unchanged, so nothing downstream notices.
-- **Replace**: `terraform -chdir=infra/terraform/bootstrap apply
--replace=cloudflare_account_token.external_dns`. `create_before_destroy` mints
+- **Replace**: `cdktn deploy` has no `-replace` flag, so run Terraform on the synthesized
+  stack (`mise run tf:validate` writes it) with the bootstrap credentials exported:
+  `terraform -chdir=infra/cdktn/cdktf.out/stacks/bootstrap apply -replace=cloudflare_account_token.external_dns`.
+  `create_before_destroy` mints
   the new token first, so the 1Password item only ever moves to a working value;
   External Secrets picks it up on its refresh interval.
 
 ## Caution: the account token is the powerful one
 
-The credential `bootstrap` and the `cloudflare` workspace run with
+The credential the `bootstrap` and `cloudflare` stacks run with
 (`CLOUDFLARE_ACCOUNT_TOKEN`, item `cloudflare`, and the account-owned token named
 `home-ops-terraform`) carries roughly 200 account-level **Write** permission
 groups plus **Zone DNS Write** on every zone. It can mint tokens, rewrite any

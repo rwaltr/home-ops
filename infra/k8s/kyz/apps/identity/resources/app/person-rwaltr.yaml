@@ -18,7 +18,7 @@ spec:
   personAttributes:
     displayname: rwaltr
     # Required, not cosmetic: Kanidm only emits the `email` claim when the account
-    # has a primary mail address, and apps key their users on it. HomeBox fails
+    # has a primary mail address, and apps key their users on it. HomeBox failed
     # outright ("no email found in token claims"), and django-allauth and Grafana
     # both use the address to match or create the local account.
     #

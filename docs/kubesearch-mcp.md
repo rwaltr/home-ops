@@ -35,7 +35,7 @@ ever becomes the point.
 
 `MCP_AUTH_TOKEN` — without it the HTTP transport is wide open (binds `0.0.0.0`, CORS
 `*`, warning on boot). The token is minted by
-`infra/terraform/bootstrap/kubesearch-mcp.tf` into the 1Password item
+`infra/cdktn/stacks/bootstrap.ts` into the 1Password item
 `kubesearch-mcp` (field `password`), same pattern as the MikroTik MCP token, and read
 by the ExternalSecret `kubesearch-mcp`.
 

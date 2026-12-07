@@ -1,0 +1,776 @@
+{
+  "//": {
+    "metadata": {
+      "backend": "cloud",
+      "cloud": "tfc",
+      "stackName": "cloudflare",
+      "version": "0.25.2"
+    },
+    "outputs": {}
+  },
+  "data": {
+    "cloudflare_zone": {
+      "porkbun": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/data_porkbun",
+            "uniqueId": "porkbun"
+          }
+        },
+        "filter": {
+          "account": {
+            "id": "${cloudflare_account.waltrtech.id}"
+          },
+          "name": "${each.value}"
+        },
+        "for_each": "${toset([\"waltr.tech\", \"blackphidora.com\", \"rwwalter.com\", \"rwalt.pro\"])}"
+      }
+    },
+    "cloudflare_zones": {
+      "legacy_domain": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/data_legacy_domain",
+            "uniqueId": "legacy_domain"
+          }
+        },
+        "name": "blackphidora.com"
+      },
+      "public_domain": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/data_public_domain",
+            "uniqueId": "public_domain"
+          }
+        },
+        "name": "waltr.tech"
+      }
+    }
+  },
+  "provider": {
+    "cloudflare": [
+      {}
+    ],
+    "porkbun": [
+      {}
+    ]
+  },
+  "resource": {
+    "cloudflare_account": {
+      "waltrtech": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/waltrtech",
+            "uniqueId": "waltrtech"
+          }
+        },
+        "name": "WaltrTech",
+        "settings": {
+          "enforce_twofactor": false
+        }
+      }
+    },
+    "cloudflare_dns_record": {
+      "familylegacy_DKIM1": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/familylegacy_migadu/dkim1",
+            "uniqueId": "familylegacy_DKIM1"
+          }
+        },
+        "content": "key1.rwwalter.com._domainkey.migadu.com",
+        "name": "key1._domainkey",
+        "ttl": 1,
+        "type": "CNAME",
+        "zone_id": "${cloudflare_zone.legacyfamily.id}"
+      },
+      "familylegacy_DKIM2": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/familylegacy_migadu/dkim2",
+            "uniqueId": "familylegacy_DKIM2"
+          }
+        },
+        "content": "key2.rwwalter.com._domainkey.migadu.com",
+        "name": "key2._domainkey",
+        "ttl": 1,
+        "type": "CNAME",
+        "zone_id": "${cloudflare_zone.legacyfamily.id}"
+      },
+      "familylegacy_DKIM3": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/familylegacy_migadu/dkim3",
+            "uniqueId": "familylegacy_DKIM3"
+          }
+        },
+        "content": "key3.rwwalter.com._domainkey.migadu.com",
+        "name": "key3._domainkey",
+        "ttl": 1,
+        "type": "CNAME",
+        "zone_id": "${cloudflare_zone.legacyfamily.id}"
+      },
+      "familylegacy_DMARC": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/familylegacy_migadu/dmarc",
+            "uniqueId": "familylegacy_DMARC"
+          }
+        },
+        "content": "v=DMARC1; p=quarantine;",
+        "name": "_dmarc",
+        "ttl": 1,
+        "type": "TXT",
+        "zone_id": "${cloudflare_zone.legacyfamily.id}"
+      },
+      "familylegacy_MX1": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/familylegacy_migadu/mx1",
+            "uniqueId": "familylegacy_MX1"
+          }
+        },
+        "content": "aspmx1.migadu.com",
+        "name": "@",
+        "priority": 10,
+        "ttl": 1,
+        "type": "MX",
+        "zone_id": "${cloudflare_zone.legacyfamily.id}"
+      },
+      "familylegacy_MX2": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/familylegacy_migadu/mx2",
+            "uniqueId": "familylegacy_MX2"
+          }
+        },
+        "content": "aspmx2.migadu.com",
+        "name": "@",
+        "priority": 20,
+        "ttl": 1,
+        "type": "MX",
+        "zone_id": "${cloudflare_zone.legacyfamily.id}"
+      },
+      "familylegacy_MigaduVerify": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/familylegacy_migadu/verification",
+            "uniqueId": "familylegacy_MigaduVerify"
+          }
+        },
+        "content": "hosted-email-verify=gl6knkig",
+        "name": "@",
+        "ttl": 1,
+        "type": "TXT",
+        "zone_id": "${cloudflare_zone.legacyfamily.id}"
+      },
+      "familylegacy_SPF": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/familylegacy_migadu/spf",
+            "uniqueId": "familylegacy_SPF"
+          }
+        },
+        "content": "v=spf1 include:spf.migadu.com -all",
+        "name": "@",
+        "ttl": 1,
+        "type": "TXT",
+        "zone_id": "${cloudflare_zone.legacyfamily.id}"
+      },
+      "familylegacy_autoconfig": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/familylegacy_migadu/autoconfig",
+            "uniqueId": "familylegacy_autoconfig"
+          }
+        },
+        "content": "autoconfig.migadu.com",
+        "name": "autoconfig",
+        "ttl": 1,
+        "type": "CNAME",
+        "zone_id": "${cloudflare_zone.legacyfamily.id}"
+      },
+      "legacy_MigaduVerify": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/legacy_migadu/verification",
+            "uniqueId": "legacy_MigaduVerify"
+          }
+        },
+        "content": "hosted-email-verify=gkkczxli",
+        "name": "@",
+        "ttl": 1,
+        "type": "TXT",
+        "zone_id": "${data.cloudflare_zones.legacy_domain.result[0].id}"
+      },
+      "legacy_dkim1": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/legacy_migadu/dkim1",
+            "uniqueId": "legacy_dkim1"
+          }
+        },
+        "content": "key1.blackphidora.com._domainkey.migadu.com",
+        "name": "key1._domainkey",
+        "ttl": 1,
+        "type": "CNAME",
+        "zone_id": "${data.cloudflare_zones.legacy_domain.result[0].id}"
+      },
+      "legacy_dkim2": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/legacy_migadu/dkim2",
+            "uniqueId": "legacy_dkim2"
+          }
+        },
+        "content": "key2.blackphidora.com._domainkey.migadu.com",
+        "name": "key2._domainkey",
+        "ttl": 1,
+        "type": "CNAME",
+        "zone_id": "${data.cloudflare_zones.legacy_domain.result[0].id}"
+      },
+      "legacy_dkim3": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/legacy_migadu/dkim3",
+            "uniqueId": "legacy_dkim3"
+          }
+        },
+        "content": "key3.blackphidora.com._domainkey.migadu.com",
+        "name": "key3._domainkey",
+        "ttl": 1,
+        "type": "CNAME",
+        "zone_id": "${data.cloudflare_zones.legacy_domain.result[0].id}"
+      },
+      "legacy_dmarc": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/legacy_migadu/dmarc",
+            "uniqueId": "legacy_dmarc"
+          }
+        },
+        "content": "v=DMARC1; p=quarantine;",
+        "name": "_dmarc",
+        "ttl": 1,
+        "type": "TXT",
+        "zone_id": "${data.cloudflare_zones.legacy_domain.result[0].id}"
+      },
+      "legacy_mx1": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/legacy_migadu/mx1",
+            "uniqueId": "legacy_mx1"
+          }
+        },
+        "content": "aspmx1.migadu.com",
+        "name": "@",
+        "priority": 10,
+        "ttl": 1,
+        "type": "MX",
+        "zone_id": "${data.cloudflare_zones.legacy_domain.result[0].id}"
+      },
+      "legacy_mx2": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/legacy_migadu/mx2",
+            "uniqueId": "legacy_mx2"
+          }
+        },
+        "content": "aspmx2.migadu.com",
+        "name": "@",
+        "priority": 20,
+        "ttl": 1,
+        "type": "MX",
+        "zone_id": "${data.cloudflare_zones.legacy_domain.result[0].id}"
+      },
+      "legacy_spf": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/legacy_migadu/spf",
+            "uniqueId": "legacy_spf"
+          }
+        },
+        "content": "v=spf1 include:spf.migadu.com -all",
+        "name": "@",
+        "ttl": 1,
+        "type": "TXT",
+        "zone_id": "${data.cloudflare_zones.legacy_domain.result[0].id}"
+      },
+      "prof_DKIM1": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/prof_migadu/dkim1",
+            "uniqueId": "prof_DKIM1"
+          }
+        },
+        "content": "key1.rwalt.pro._domainkey.migadu.com",
+        "name": "key1._domainkey",
+        "ttl": 1,
+        "type": "CNAME",
+        "zone_id": "${cloudflare_zone.prof_domain.id}"
+      },
+      "prof_DKIM2": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/prof_migadu/dkim2",
+            "uniqueId": "prof_DKIM2"
+          }
+        },
+        "content": "key2.rwalt.pro._domainkey.migadu.com",
+        "name": "key2._domainkey",
+        "ttl": 1,
+        "type": "CNAME",
+        "zone_id": "${cloudflare_zone.prof_domain.id}"
+      },
+      "prof_DKIM3": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/prof_migadu/dkim3",
+            "uniqueId": "prof_DKIM3"
+          }
+        },
+        "content": "key3.rwalt.pro._domainkey.migadu.com",
+        "name": "key3._domainkey",
+        "ttl": 1,
+        "type": "CNAME",
+        "zone_id": "${cloudflare_zone.prof_domain.id}"
+      },
+      "prof_DMARC": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/prof_migadu/dmarc",
+            "uniqueId": "prof_DMARC"
+          }
+        },
+        "content": "v=DMARC1; p=quarantine;",
+        "name": "_dmarc",
+        "ttl": 1,
+        "type": "TXT",
+        "zone_id": "${cloudflare_zone.prof_domain.id}"
+      },
+      "prof_MX1": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/prof_migadu/mx1",
+            "uniqueId": "prof_MX1"
+          }
+        },
+        "content": "aspmx1.migadu.com",
+        "name": "@",
+        "priority": 10,
+        "ttl": 1,
+        "type": "MX",
+        "zone_id": "${cloudflare_zone.prof_domain.id}"
+      },
+      "prof_MX2": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/prof_migadu/mx2",
+            "uniqueId": "prof_MX2"
+          }
+        },
+        "content": "aspmx2.migadu.com",
+        "name": "@",
+        "priority": 20,
+        "ttl": 1,
+        "type": "MX",
+        "zone_id": "${cloudflare_zone.prof_domain.id}"
+      },
+      "prof_MigaduVerify": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/prof_migadu/verification",
+            "uniqueId": "prof_MigaduVerify"
+          }
+        },
+        "content": "hosted-email-verify=mtm4pnvs",
+        "name": "@",
+        "ttl": 1,
+        "type": "TXT",
+        "zone_id": "${cloudflare_zone.prof_domain.id}"
+      },
+      "prof_SPF": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/prof_migadu/spf",
+            "uniqueId": "prof_SPF"
+          }
+        },
+        "content": "v=spf1 include:spf.migadu.com -all",
+        "name": "@",
+        "ttl": 1,
+        "type": "TXT",
+        "zone_id": "${cloudflare_zone.prof_domain.id}"
+      },
+      "prof_githubverify": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/prof_githubverify",
+            "uniqueId": "prof_githubverify"
+          }
+        },
+        "content": "8697f334fc9261ca5d28a65ce0544e",
+        "name": "_github-pages-challenge-rwaltr",
+        "ttl": 1,
+        "type": "TXT",
+        "zone_id": "${cloudflare_zone.prof_domain.id}"
+      },
+      "prof_root": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/prof_root",
+            "uniqueId": "prof_root"
+          }
+        },
+        "content": "rwaltr.github.io",
+        "name": "@",
+        "ttl": 1,
+        "type": "CNAME",
+        "zone_id": "${cloudflare_zone.prof_domain.id}"
+      },
+      "prof_www": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/prof_www",
+            "uniqueId": "prof_www"
+          }
+        },
+        "content": "rwaltr.github.io",
+        "name": "www",
+        "ttl": 1,
+        "type": "CNAME",
+        "zone_id": "${cloudflare_zone.prof_domain.id}"
+      },
+      "public_MigaduVerify": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/public_migadu/verification",
+            "uniqueId": "public_MigaduVerify"
+          }
+        },
+        "content": "hosted-email-verify=ddjnsvhm",
+        "name": "@",
+        "ttl": 1,
+        "type": "TXT",
+        "zone_id": "${data.cloudflare_zones.public_domain.result[0].id}"
+      },
+      "public_dkim1": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/public_migadu/dkim1",
+            "uniqueId": "public_dkim1"
+          }
+        },
+        "content": "key1.waltr.tech._domainkey.migadu.com",
+        "name": "key1._domainkey",
+        "ttl": 1,
+        "type": "CNAME",
+        "zone_id": "${data.cloudflare_zones.public_domain.result[0].id}"
+      },
+      "public_dkim2": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/public_migadu/dkim2",
+            "uniqueId": "public_dkim2"
+          }
+        },
+        "content": "key2.waltr.tech._domainkey.migadu.com",
+        "name": "key2._domainkey",
+        "ttl": 1,
+        "type": "CNAME",
+        "zone_id": "${data.cloudflare_zones.public_domain.result[0].id}"
+      },
+      "public_dkim3": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/public_migadu/dkim3",
+            "uniqueId": "public_dkim3"
+          }
+        },
+        "content": "key3.waltr.tech._domainkey.migadu.com",
+        "name": "key3._domainkey",
+        "ttl": 1,
+        "type": "CNAME",
+        "zone_id": "${data.cloudflare_zones.public_domain.result[0].id}"
+      },
+      "public_dmarc": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/public_migadu/dmarc",
+            "uniqueId": "public_dmarc"
+          }
+        },
+        "content": "v=DMARC1; p=quarantine;",
+        "name": "_dmarc",
+        "ttl": 1,
+        "type": "TXT",
+        "zone_id": "${data.cloudflare_zones.public_domain.result[0].id}"
+      },
+      "public_githubverify": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/public_githubverify",
+            "uniqueId": "public_githubverify"
+          }
+        },
+        "content": "b79e49f4db1fd5edf70c1ccaf4a124",
+        "name": "_github-pages-challenge-rwaltr",
+        "ttl": 1,
+        "type": "TXT",
+        "zone_id": "${data.cloudflare_zones.public_domain.result[0].id}"
+      },
+      "public_keybase": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/public_keybase",
+            "uniqueId": "public_keybase"
+          }
+        },
+        "content": "keybase-site-verification=i3hgyKry6zWhKMMXBj87-yQrHAFfJOWt6sCqmG1slfk",
+        "name": "waltr.tech",
+        "ttl": 3600,
+        "type": "TXT",
+        "zone_id": "${data.cloudflare_zones.public_domain.result[0].id}"
+      },
+      "public_mx1": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/public_migadu/mx1",
+            "uniqueId": "public_mx1"
+          }
+        },
+        "content": "aspmx1.migadu.com",
+        "name": "@",
+        "priority": 10,
+        "ttl": 1,
+        "type": "MX",
+        "zone_id": "${data.cloudflare_zones.public_domain.result[0].id}"
+      },
+      "public_mx2": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/public_migadu/mx2",
+            "uniqueId": "public_mx2"
+          }
+        },
+        "content": "aspmx2.migadu.com",
+        "name": "@",
+        "priority": 20,
+        "ttl": 1,
+        "type": "MX",
+        "zone_id": "${data.cloudflare_zones.public_domain.result[0].id}"
+      },
+      "public_spf": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/public_migadu/spf",
+            "uniqueId": "public_spf"
+          }
+        },
+        "content": "v=spf1 include:spf.migadu.com -all",
+        "name": "@",
+        "ttl": 1,
+        "type": "TXT",
+        "zone_id": "${data.cloudflare_zones.public_domain.result[0].id}"
+      }
+    },
+    "cloudflare_zone": {
+      "legacyfamily": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/legacyfamily",
+            "uniqueId": "legacyfamily"
+          }
+        },
+        "account": {
+          "id": "${cloudflare_account.waltrtech.id}"
+        },
+        "name": "rwwalter.com"
+      },
+      "prof_domain": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/prof_domain",
+            "uniqueId": "prof_domain"
+          }
+        },
+        "account": {
+          "id": "${cloudflare_account.waltrtech.id}"
+        },
+        "name": "rwalt.pro"
+      }
+    },
+    "cloudflare_zone_setting": {
+      "legacyfamily": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/zone_setting_legacyfamily",
+            "uniqueId": "legacyfamily"
+          }
+        },
+        "for_each": {
+          "0rtt": "on",
+          "always_online": "off",
+          "always_use_https": "on",
+          "automatic_https_rewrites": "on",
+          "brotli": "on",
+          "browser_check": "on",
+          "challenge_ttl": 1800,
+          "development_mode": "off",
+          "email_obfuscation": "on",
+          "hotlink_protection": "off",
+          "http3": "on",
+          "ip_geolocation": "on",
+          "ipv6": "on",
+          "min_tls_version": "1.2",
+          "opportunistic_encryption": "on",
+          "opportunistic_onion": "on",
+          "privacy_pass": "on",
+          "pseudo_ipv4": "off",
+          "rocket_loader": "off",
+          "security_header": {
+            "strict_transport_security": {
+              "enabled": false,
+              "include_subdomains": false,
+              "max_age": 0,
+              "nosniff": false,
+              "preload": false
+            }
+          },
+          "security_level": "medium",
+          "server_side_exclude": "on",
+          "ssl": "strict",
+          "tls_1_3": "zrt",
+          "websockets": "on"
+        },
+        "setting_id": "${each.key}",
+        "value": "${each.value}",
+        "zone_id": "${cloudflare_zone.legacyfamily.id}"
+      },
+      "prof_domain": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/zone_setting_prof_domain",
+            "uniqueId": "prof_domain"
+          }
+        },
+        "for_each": {
+          "0rtt": "on",
+          "always_online": "off",
+          "always_use_https": "on",
+          "automatic_https_rewrites": "on",
+          "brotli": "on",
+          "browser_check": "on",
+          "challenge_ttl": 1800,
+          "development_mode": "off",
+          "email_obfuscation": "on",
+          "hotlink_protection": "off",
+          "http3": "on",
+          "ip_geolocation": "on",
+          "ipv6": "on",
+          "min_tls_version": "1.2",
+          "opportunistic_encryption": "on",
+          "opportunistic_onion": "on",
+          "privacy_pass": "on",
+          "pseudo_ipv4": "off",
+          "rocket_loader": "off",
+          "security_header": {
+            "strict_transport_security": {
+              "enabled": false,
+              "include_subdomains": false,
+              "max_age": 0,
+              "nosniff": false,
+              "preload": false
+            }
+          },
+          "security_level": "medium",
+          "server_side_exclude": "on",
+          "ssl": "strict",
+          "tls_1_3": "zrt",
+          "websockets": "on"
+        },
+        "setting_id": "${each.key}",
+        "value": "${each.value}",
+        "zone_id": "${cloudflare_zone.prof_domain.id}"
+      },
+      "public_domain": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/zone_setting_public_domain",
+            "uniqueId": "public_domain"
+          }
+        },
+        "for_each": {
+          "0rtt": "on",
+          "always_online": "off",
+          "always_use_https": "on",
+          "automatic_https_rewrites": "on",
+          "brotli": "on",
+          "browser_check": "on",
+          "challenge_ttl": 1800,
+          "development_mode": "off",
+          "email_obfuscation": "on",
+          "hotlink_protection": "off",
+          "http3": "on",
+          "ip_geolocation": "on",
+          "ipv6": "on",
+          "min_tls_version": "1.2",
+          "opportunistic_encryption": "on",
+          "opportunistic_onion": "on",
+          "privacy_pass": "on",
+          "pseudo_ipv4": "off",
+          "rocket_loader": "off",
+          "security_header": {
+            "strict_transport_security": {
+              "enabled": false,
+              "include_subdomains": false,
+              "max_age": 0,
+              "nosniff": false,
+              "preload": false
+            }
+          },
+          "security_level": "medium",
+          "server_side_exclude": "on",
+          "ssl": "strict",
+          "tls_1_3": "zrt",
+          "websockets": "on"
+        },
+        "setting_id": "${each.key}",
+        "value": "${each.value}",
+        "zone_id": "${data.cloudflare_zones.public_domain.result[0].id}"
+      }
+    },
+    "porkbun_domain_nameservers": {
+      "domain": {
+        "//": {
+          "metadata": {
+            "path": "cloudflare/porkbun_domain",
+            "uniqueId": "domain"
+          }
+        },
+        "domain": "${each.key}",
+        "for_each": "${data.cloudflare_zone.porkbun}",
+        "nameservers": "${each.value.name_servers}"
+      }
+    }
+  },
+  "terraform": {
+    "cloud": {
+      "hostname": "app.terraform.io",
+      "organization": "rwaltr",
+      "workspaces": {
+        "name": "cloudflare-provisioner"
+      }
+    },
+    "required_providers": {
+      "cloudflare": {
+        "source": "cloudflare/cloudflare",
+        "version": "5.28.1"
+      },
+      "porkbun": {
+        "source": "icco/porkbun",
+        "version": "1.1.4"
+      }
+    }
+  }
+}

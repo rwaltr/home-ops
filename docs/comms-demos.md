@@ -7,29 +7,31 @@
 > operator-only provisioning endpoint below.
 
 A self-hosted communication stack first stood up **internal-only** on 2026-11-01
-to evaluate it as a channel for the self-hosted agent (Hermes / whatever
-pi-durable-based agent replaces it). It remains demo-grade: single namespace,
+to serve Hermes. Matrix is the selected primary communication channel for
+Hermes. It remains demo-grade: single namespace,
 low resource limits, Kanidm SSO for people, and manually provisioned bot
 accounts. Federation is on but allow-listed to `beeper.com` only, so Beeper can
 reach the server (MVP; see the federation section below).
 
-|                | Matrix                                    |
-| -------------- | ----------------------------------------- |
-| Web UI         | <https://element.waltr.tech>              |
-| API host       | <https://matrix.waltr.tech>               |
-| Server         | Tuwunel v1.9.4 (Rust)                     |
-| Storage        | `tuwunel-data` (5Gi, RocksDB)             |
-| Memory limit   | 512Mi                                     |
-| Human login    | Kanidm SSO via Tuwunel OIDC               |
-| Federation     | allow-listed to `beeper.com` only         |
-| Hermes adapter | native (rooms, threads, E2EE) — not wired |
+|                | Matrix                                               |
+| -------------- | ---------------------------------------------------- |
+| Web UI         | <https://sable.waltr.tech>                           |
+| API host       | <https://matrix.waltr.tech>                          |
+| Server         | Tuwunel v1.9.4 (Rust)                                |
+| Storage        | `tuwunel-data` (5Gi, RocksDB)                        |
+| Memory limit   | 512Mi                                                |
+| Human login    | Kanidm SSO via Tuwunel OIDC                          |
+| Federation     | allow-listed to `beeper.com` only                    |
+| Hermes adapter | native Matrix adapter, dashboard plus per-agent bots |
 
 ## How it is deployed
 
-`infra/k8s/kyz/apps/default/matrix/` holds Tuwunel + Element Web. The default
-apps Kustomization includes `matrix/ks.yaml`, so Flux reconciles both services
-and the Tuwunel data PVC from Git. Human accounts are created at first Kanidm
-login; bot accounts use Tuwunel's shared-secret registration API below.
+`infra/k8s/kyz/apps/default/matrix/` holds Tuwunel and the Sable web client.
+The route is internal-only (`envoy-internal`, resolved by `k8s-gateway` for
+tailnet and LAN clients). The default apps Kustomization includes `matrix/ks.yaml`, so Flux
+reconciles both services and the Tuwunel data PVC from Git. Human accounts are
+created at the first Kanidm login; bot accounts use Tuwunel's shared-secret
+registration API below.
 
 ## Why Matrix
 
@@ -77,7 +79,7 @@ deployed here.
 
 ## Human sign-in (Kanidm)
 
-Element talks to Tuwunel's built-in Matrix OIDC server, which delegates the
+Sable talks to Tuwunel's built-in Matrix OIDC server, which delegates the
 interactive login to Kanidm. Tuwunel's upstream-provider client is declared as a
 `KanidmOAuth2Client` named `matrix`; kaniop writes its credentials to
 `matrix-kanidm-oauth2-credentials` in `default`. The callback is
@@ -86,8 +88,10 @@ interactive login to Kanidm. Tuwunel's upstream-provider client is declared as a
 Local password login and password/token registration are disabled. Kanidm SSO
 can create Matrix users on first login; on this empty server, the first SSO user
 is granted admin privileges by Tuwunel. Matrix localparts are derived from
-Kanidm's `preferred_username` (or its email address if needed). The Element
-server picker should use `matrix.waltr.tech`, not `idm.waltr.tech`.
+Kanidm's `preferred_username` (or its email address if needed). Pin the
+homeserver picker to `matrix.waltr.tech`, not `idm.waltr.tech`. In Sable this is
+pinned in `sable-config.json`. Calls are not enabled because no LiveKit service
+exists.
 
 `TUWUNEL_SINGLE_SSO=true` is enabled because Element Classic on iOS appends the
 IdP ID to the legacy `/_matrix/client/r0/login/sso/redirect` endpoint. Tuwunel
@@ -99,23 +103,28 @@ provider-specific Kanidm button.
 ## Bot accounts (one-time per bot)
 
 Hermes' native adapter needs a normal Matrix user ID and access token; it is not
-an appservice. Tuwunel's Synapse-compatible shared-secret registration endpoint
-creates that account and returns an access token even though password login is
-disabled. The password it requires is random and never used.
+an appservice. Password login is disabled, so Hermes cannot use a user-password
+pair on this server.
 
-The signing credential is generated in the cluster by External Secrets (the
-`matrix` Password generator, `refreshInterval: "0"`) and lands in the
-`matrix-secret` Secret. It can also create admin accounts, so **never put it in
-a bot's environment**; read it from the cluster only when provisioning:
+Tuwunel's Synapse-compatible shared-secret registration endpoint creates a
+non-admin account and returns its access token. The helper script reads the
+signing secret directly from Kubernetes. It never prints that secret or the
+throwaway password:
 
 ```bash
-kubectl -n default get secret matrix-secret \
-  -o jsonpath='{.data.registration_shared_secret}' | base64 -d
+./scripts/provision-matrix-bot.py teletran
+./scripts/provision-matrix-bot.py rwaltr-agent
+./scripts/provision-matrix-bot.py wife-agent
 ```
 
-Forget the value afterwards. Re-minting the Secret (delete it and let Flux
-reconcile) changes only the key future provisioning calls sign with; existing
-accounts and tokens keep working.
+Run each command once per bot. Store the printed access token in that bot's
+1Password item, as listed in [`docs/hermes-agent.md`](hermes-agent.md). The
+registration secret lives in the `matrix-secret` Secret and can create admin
+accounts. Never put it in a bot's environment or paste it into chat. The script
+needs a `kubectl` context that can read that Secret.
+
+Re-minting the Secret (delete it and let Flux reconcile) changes only the key
+future provisioning calls sign with; existing accounts and tokens keep working.
 
 Beeper's apps and Bridge Manager are not generic clients for this homeserver:
 Bridge Manager expects Beeper's own Matrix server and account. For bridges on
@@ -162,37 +171,23 @@ Treat the printed token as a password. It grants full access to that bot account
 revoke it by logging out that account's sessions. The registration HMAC itself
 can create administrator accounts and must remain with the operator.
 
-## Wiring an agent in (later)
+## Hermes integration
 
-Nothing is wired. There are two paths, and they are not the same amount of work.
+Hermes uses Matrix as its primary chat platform. GitOps deploys `hermes`, which
+runs the Teletran sysadmin agent with its own bot identity.
 
-**Hermes** already has a native Matrix adapter, so wiring it is a separate
-configuration change. Give it the bot's access token from `hermes-secret` and set
-`MATRIX_ALLOWED_USERS` and `MATRIX_ALLOWED_ROOMS`; both allowlists are
-non-negotiable. Without them, any sender in any room the agent has joined can
-trigger turns, making every joined room a prompt-injection surface.
+The bot needs its own access token plus `MATRIX_ALLOWED_USERS` and
+`MATRIX_ALLOWED_ROOMS`. Keep the room list narrow. Hermes treats direct messages
+separately from the room allowlist. See [`docs/hermes-agent.md`](hermes-agent.md)
+for item names and OIDC setup.
 
-**A `pi-durable` agent** (TeleVect) has no Matrix adapter, because `pi-durable` is
-a conversation runtime and not a chat client: it commits turns, tools and
-documents and offers `submit()` in and `viewState()`/`watch()` out, but nothing
-that speaks Matrix. Matrix would be a _surface_ to build, beside the web, hook,
-email and notification surfaces its spec already defines — its open item O13 is
-exactly "whether a chat channel (Matrix/Signal) replaces email as the phone
-surface". Two properties make that smaller than it sounds: one room maps to one
-conversation, and a chat message is an anticipated input shape (the runtime
-documents `chat.mention` entries and treats a mid-run message as a follow-up or a
-steer). The access token belongs to the surface, in the host process, never to
-the executor or the model's reach.
+A Beeper identity works as a second sender: `MATRIX_ALLOWED_USERS` is a
+comma-separated set, and the federation allow-list above covers `beeper.com`.
+Do not allowlist bridge ghost users; add them to `MATRIX_IGNORE_USER_PATTERNS`
+instead.
 
-1. Use the shared-secret registration endpoint above to create `@hermes` and
-   save its access token in 1Password.
-2. Add the token to the `hermes` ExternalSecret and set the adapter env on the
-   Hermes container.
-3. Set `MATRIX_ALLOWED_USERS` and `MATRIX_ALLOWED_ROOMS`, then invite the bot to
-   the rooms it should answer in.
-
-This stays documented rather than wired: making the agent answer in Matrix is a
-promotion to a live channel and should be a deliberate, separate change.
+Invite the bot only to the intended private rooms. Keep `MATRIX_E2EE_MODE` set
+to `required`.
 
 ## Federation (beeper.com only, MVP)
 
@@ -245,8 +240,8 @@ recovery key and device handling.
 
 ## Verification
 
-````bash
-kubectl -n default get helmrelease,pod,pvc,httproute | grep -E 'tuwunel|element'
-curl -sS -o /dev/null -w 'element %{http_code}\n' https://element.waltr.tech/
-curl -sS https://matrix.waltr.tech/_matrix/client/versions```
-````
+```bash
+kubectl -n default get helmrelease,pod,pvc,httproute | grep -E 'tuwunel|sable'
+curl -sS -o /dev/null -w 'sable %{http_code}\n' https://sable.waltr.tech/
+curl -fsS https://matrix.waltr.tech/_matrix/client/versions
+```

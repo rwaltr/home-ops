@@ -1,0 +1,104 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/batch/cronjob_v1.json
+#
+# Provisions every consumer of the shared RustFS: a bucket, a policy limited to it, and
+# a service account holding the consumer's generated keypair (resources/provision.sh).
+# Each consumer is one Secret mounted under /consumers; see consumer-floccus.yaml and
+# docs/rustfs.md. A CronJob rather than a Job: a Job's pod template is
+# immutable, so Flux could not apply a later change to it. It also repairs drift,
+# and drift is real here. A service account made under an earlier root credential
+# keeps listing but answers AccessDenied once the root credential changes, and only
+# remove-and-recreate fixes it. Each run probes with the account's own keys first and
+# does nothing when they work.
+#
+# Credentials reach rc as RC_HOST_<alias> variables, so it writes nothing to disk.
+# The first run follows the next schedule tick after RustFS is up.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: rustfs-provisioner
+spec:
+  schedule: "*/10 * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      ttlSecondsAfterFinished: 86400
+      backoffLimit: 0
+      # RustFS may be down for a restart; give up well before the next tick stacks.
+      activeDeadlineSeconds: 480
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: rustfs-provisioner
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 100
+            runAsGroup: 101
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: provision
+              # The image's entrypoint is `rc`; this runs the script with sh instead.
+              image: docker.io/rustfs/rc:v0.1.38@sha256:3c080aff53f0d3b06554fd08711d05c80be40bd7e56001874d7df5e18d5ec88a
+              command: ["/bin/sh", "/config/provision.sh"]
+              env:
+                - name: HOME
+                  value: /home/rc
+                - name: RUSTFS_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: rustfs-credentials
+                      key: RUSTFS_ACCESS_KEY
+                - name: RUSTFS_SECRET_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: rustfs-credentials
+                      key: RUSTFS_SECRET_KEY
+                - name: RUSTFS_ENDPOINT
+                  value: rustfs-svc.default.svc.cluster.local:9000
+                # `$(VAR)` expands only against variables defined above it. The keys are
+                # hex, so nothing needs URL-encoding. Each consumer's own alias is built
+                # by the script from its Secret.
+                - name: RC_HOST_root
+                  value: http://$(RUSTFS_ACCESS_KEY):$(RUSTFS_SECRET_KEY)@$(RUSTFS_ENDPOINT)
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: ["ALL"]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: config
+                  mountPath: /config
+                  readOnly: true
+                - name: home
+                  mountPath: /home/rc
+                - name: tmp
+                  mountPath: /tmp
+                # One mount per consumer. Add the next one here.
+                - name: consumer-floccus
+                  mountPath: /consumers/floccus
+                  readOnly: true
+          volumes:
+            - name: config
+              configMap:
+                name: rustfs-provisioner
+            - name: home
+              emptyDir: {}
+            - name: tmp
+              emptyDir: {}
+            - name: consumer-floccus
+              secret:
+                secretName: s3-floccus

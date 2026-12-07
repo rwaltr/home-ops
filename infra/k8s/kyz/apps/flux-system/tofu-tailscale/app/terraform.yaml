@@ -1,0 +1,42 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/flux-iac/tofu-controller/v0.17.0/config/crd/bases/infra.contrib.fluxcd.io_terraforms.yaml
+# Plan-only. planOnly stops the reconcile before apply, so this CR cannot write to
+# the tailnet. Phase 5 of #1203. Do not remove planOnly until the plan has been
+# reviewed on the cluster, and a human has approved the apply.
+apiVersion: infra.contrib.fluxcd.io/v1alpha2
+kind: Terraform
+metadata:
+  name: tailscale
+spec:
+  interval: 1h
+  path: ./infra/cdktn/rendered/tailscale
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  planOnly: true
+  # The stack is one HCP Terraform workspace (tailscale-provisioner). Its backend
+  # comes from the cloud block in cdk.tf.json, so the controller's own backend is off.
+  backendConfig:
+    disable: true
+  # The HCP login the runner uses. The Secret holds one key ending in .tfrc, and the
+  # controller writes it to disk and sets TF_CLI_CONFIG_FILE. Not yet created: see
+  # the PR. Without it the runner cannot reach HCP Terraform.
+  cliConfigSecretRef:
+    name: tofu-hcp-credentials
+  # Keeps a removed CR from destroying the tailnet. Flux deletes the CR, not the tailnet.
+  destroyResourcesOnDeletion: false
+  # Credentials in the runner's env. The Secret is rendered by the ExternalSecret.
+  runnerPodTemplate:
+    spec:
+      env:
+        - name: TAILSCALE_OAUTH_CLIENT_ID
+          valueFrom:
+            secretKeyRef:
+              name: tofu-tailscale
+              key: TAILSCALE_OAUTH_CLIENT_ID
+        - name: TAILSCALE_OAUTH_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: tofu-tailscale
+              key: TAILSCALE_OAUTH_CLIENT_SECRET

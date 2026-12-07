@@ -1,0 +1,51 @@
+---
+# Every Kept credential is generated in the cluster, so nothing needs a 1Password
+# item. Each ExternalSecret that reads these has `refreshInterval: "0"`, because a
+# generator mints a new value on every reconcile (docs/secrets.md).
+#
+# Hex encoding is deliberate. The database passwords are spliced into postgres://
+# URLs, which breaks on URL-special characters, and Kept's key decoder accepts only
+# hex or base64url of 32 or more bytes. `length` counts the raw password, hex doubles
+# it: 32 raw characters become 64 hex characters, which is 32 bytes.
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: kept-db-roles
+spec:
+  length: 32
+  digits: 12
+  symbols: 0
+  encoding: hex
+  allowRepeat: true
+  secretKeys:
+    - KEPT_DB_OWNER_PASSWORD
+    - KEPT_DB_APP_PASSWORD
+    - KEPT_DB_AUTH_PASSWORD
+    - KEPT_DB_SYSTEM_PASSWORD
+---
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: kept-postgres-superuser
+spec:
+  length: 32
+  digits: 12
+  symbols: 0
+  encoding: hex
+  allowRepeat: true
+---
+# Kept's master encryption key and its sign-in signing secret. Losing the Secret
+# loses everything Kept encrypted, so export it once (docs/kept.md).
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: kept-keys
+spec:
+  length: 32
+  digits: 12
+  symbols: 0
+  encoding: hex
+  allowRepeat: true
+  secretKeys:
+    - KEPT_SECRET_KEY
+    - KEPT_AUTH_SECRET

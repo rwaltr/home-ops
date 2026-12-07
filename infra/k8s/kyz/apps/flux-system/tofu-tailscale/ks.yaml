@@ -1,0 +1,22 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tofu-tailscale
+spec:
+  dependsOn:
+    - name: tofu-controller
+    # external-secrets lives in its own namespace. A bare name here resolves in
+    # flux-system and never matches.
+    - name: external-secrets
+      namespace: external-secrets
+  interval: 1h
+  path: ./infra/k8s/kyz/apps/flux-system/tofu-tailscale/app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: flux-system
+  wait: false

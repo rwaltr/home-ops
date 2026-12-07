@@ -7,13 +7,13 @@ homelab infrastructure monorepo.
 
 A single-user homelab infrastructure monorepo. The host (**mouse**) runs Flatcar
 Container Linux with a single-node k0s + Cilium cluster managed by Flux GitOps;
-cloud resources are managed with Terraform.
+cloud resources are managed with Terraform, written in TypeScript with CDK Terrain.
 
 It manages:
 
 - **Host Configuration**: Flatcar Container Linux (`mouse`) via Butane/Ignition — ZFS storage node + single-node k0s
 - **Kubernetes**: k0s v1.36 + Cilium (kube-proxy replacement), Flux GitOps rooted at `infra/k8s/kyz`
-- **Cloud Resources**: Terraform for Cloudflare DNS and Terraform Cloud
+- **Cloud Resources**: Terraform via CDK Terrain (`infra/cdktn`) for Cloudflare DNS, Tailscale, Terraform Cloud and the 1Password items
 - **Services**: run **in the k0s cluster**
 - **Secrets**: 1Password — fnox for local/CI tooling, Connect + External Secrets in-cluster
 
@@ -33,7 +33,7 @@ It manages:
 │   ├── k8s/
 │   │   ├── bootstrap/     # helmfile + kustomize bootstrap
 │   │   └── kyz/           # Flux GitOps site (apps/, components/, flux/)
-│   ├── terraform/         # cloudflare/ (Cloudflare + Porkbun), tf-cloud/
+│   ├── cdktn/             # CDK Terrain: stacks/ (one per HCP Terraform workspace), constructs/
 │   ├── routeros/          # MikroTik router notes
 │   └── media-tools/       # transcode tooling
 ├── docs/                  # Per-service runbooks (see index below)
@@ -53,7 +53,7 @@ It manages:
 - **Storage**: OpenEBS `openebs-hostpath` (NVMe); the ZFS `tank` pool stays outside the PVC lifecycle
 - **Backups**: kopiur + kopia → in-cluster RustFS on `tank/backup/k8s`
 - **Secrets**: 1Password Connect + External Secrets in-cluster; fnox (1Password-backed) for local and CI tooling — no secrets in git
-- **IaC**: Terraform (Pulumi was abandoned; OpenTofu is the intended direction — no active migration)
+- **IaC**: Terraform written with CDK Terrain, state in HCP Terraform (Pulumi was abandoned; OpenTofu is the intended direction — no active migration)
 - **ZFS**: `tank` pool (raidz1×2, `/var/tank`) — created by hand, imported by Ignition
 - **mise**: task runner and dev environment
 
@@ -82,6 +82,7 @@ Ping a skill explicitly with `/skill:verify-change` if the model doesn't auto-lo
 - `REFACTOR_PLANS.md` — historical decisions and lessons
 - `docs/jellyfin-metadata.md`, `docs/jellyfin-direct-play.md`, `docs/jellyfin-language-filtering.md`
 - `docs/agentgateway.md` — the LLM door: OpenRouter chat, self-hosted aliases, subscription models, MCP multiplex (replaced litellm 2026-11-18)
+- `docs/cdktn-migration.md` — how and why `infra/terraform` HCL became CDK Terrain stacks, and what it changed
 - `docs/tailscale.md` — Tailnet: Terraform-owned policy/DNS/settings, the Kubernetes operator credential, and the manual bootstrap step
 - `docs/secrets.md` — 1Password → External Secrets: who writes what, `mise run secrets:verify`, and the staged Cloudflare DNS token switch
 - `docs/logging.md` — VictoriaLogs log pipeline: container stdout, host journald, Kubernetes events, router/AP syslog; retention and troubleshooting
@@ -90,9 +91,12 @@ Ping a skill explicitly with `/skill:verify-change` if the model doesn't auto-lo
 - `docs/mosquitto.md` — MQTT broker + HA discovery
 - `docs/calendar.md` — Radicale + CalDAV / Remind feed
 - `docs/freshrss.md` — FreshRSS
-- `docs/navidrome.md` — Navidrome (Subsonic/OpenSubsonic)
+- `docs/navidrome.md` — Navidrome (Subsonic/OpenSubsonic), with the AudioMuse-AI plugin
+- `docs/audiomuse.md` — AudioMuse-AI deployment, Navidrome setup and the first analysis
 - `docs/books.md` — Kavita + Audiobookshelf over the tank `books` dataset, why acquisition is still unsolved, and the disabled slskd (Soulseek)
-- `docs/homebox.md` — HomeBox home inventory
+- `docs/kept.md` — Kept deployment, Kanidm sign-in, CNPG, and the HomeBox retirement notes
+- `docs/rustfs.md` — the shared RustFS S3 backend for application data: how a consumer gets a bucket and keypair, and why it is not the backup RustFS
+- `docs/floccus.md` — Floccus browser sync, the first consumer of that RustFS
 - `docs/homepage.md` — Homepage service dashboard
 - `docs/kanidm.md` — Kanidm identity provider (kaniop, SQLite) and the OAuth
   requirement that put it on the list
@@ -100,7 +104,8 @@ Ping a skill explicitly with `/skill:verify-change` if the model doesn't auto-lo
 - `docs/kritika.md` — kritika AI PR reviewer on Forgejo: JWT authorized integrations (why Forgejo is on 17), the two-step install, egress allow-list
 - `docs/postgres.md` — CloudNativePG: one cluster per app (components/cnpg/pg18), Barman backups to RustFS, `mise run cnpg:seed`, restores and major upgrades
 - `docs/renovate.md` — Renovate on Forgejo via renovate-operator: bot token, App-minted github.com token, PR automerge through lint + kritika approval
-- `docs/hermes-agent.md` — Hermes agent
+- `docs/hermes-agent.md` — Hermes agent (Teletran), being replaced by Televec
+- `docs/televec.md` — Televec sysadmin agent: deployment, credentials, TUI, cutover from Hermes
 - `docs/comms-demos.md` — Matrix comms-channel demo (internal-only; agent not wired in)
 - `docs/beancount-stack.md` — Beancount v3 + Fava (ledger UI, internal-only; example ledger, real data TBD)
 - TODOs: `git grep "TODO:"`
@@ -110,12 +115,13 @@ Ping a skill explicitly with `/skill:verify-change` if the model doesn't auto-lo
 - **Adding a new service**: add to the Flux GitOps layout under `infra/k8s/kyz/apps/`.
   See the service docs under `docs/`.
 - **Checking the cluster's secrets exist**: `mise run secrets:verify` walks every
-  ExternalSecret and checks each 1Password item/field it references (labels only,
-  never values). It reads the manifests, so it cannot drift from them. It does not
-  own or create the items — see `infra/terraform/bootstrap/`.
+  ExternalSecret in an enabled Kustomization and checks each 1Password item/field
+  it references (labels only, never values). It reads the manifests, so it cannot
+  drift from them. It does not own or create the items — see
+  `infra/cdktn/stacks/bootstrap.ts`.
 - **Adding a new Flatcar host**: see the `flatcar-vm` skill.
-- **Adding cloud resources**: add a Terraform workspace/`.tf` under `infra/terraform/`,
-  then `mise run tf:plan <workspace>` before `tf:apply`.
+- **Adding cloud resources**: add a resource to a stack under `infra/cdktn/stacks/`, or a new
+  stack plus its workspace in `stacks/tf-cloud.ts`. Run `mise run tf:plan <stack>` before `tf:apply`.
 - **Finding configuration**: start from `infra/` and `docs/`.
 - **Setting up a dev env**: `mise install`, then install the git hooks. On a machine
   you own, do it once globally: `hk install --global --mise` (no-ops in repos without

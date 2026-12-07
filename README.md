@@ -16,7 +16,7 @@
 
 ## 📖 Overview
 
-Monorepo for my personal homelab. The main host (**mouse**) runs Flatcar Container Linux (immutable OS) with a single-node k0s + Cilium cluster managed by Flux GitOps (`infra/k8s/kyz`); cloud resources are managed with Terraform. In-cluster: OpenEBS hostpath storage, kopiur + kopia backups to RustFS on the tank pool, 1Password Connect secrets, monitoring (o11y group).
+Monorepo for my personal homelab. The main host (**mouse**) runs Flatcar Container Linux (immutable OS) with a single-node k0s + Cilium cluster managed by Flux GitOps (`infra/k8s/kyz`); cloud resources are managed with Terraform through CDK Terrain. In-cluster: OpenEBS hostpath storage, kopiur + kopia backups to RustFS on the tank pool, 1Password Connect secrets, monitoring (o11y group).
 
 > 🗺️ Migration plan, decisions log, and lessons: **[REFACTOR_PLANS.md](REFACTOR_PLANS.md)**
 
@@ -26,14 +26,14 @@ Flatcar (ZFS sysext) → k0sctl/k0s → Cilium (BGP) → Envoy Gateway → Flux
 
 ## 🗂️ Repository Structure
 
-| Path               | Purpose                                                   |
-| ------------------ | --------------------------------------------------------- |
-| `infra/flatcar/`   | Butane → Ignition host configs (`base.bu` + per-host)     |
-| `infra/k0s/`       | k0sctl cluster definitions                                |
-| `infra/k8s/`       | Flux GitOps cluster config (`kyz` site: apps, groups, ks) |
-| `infra/terraform/` | Cloudflare, Porkbun registrar NS, Terraform Cloud         |
-| `fnox.toml`        | Project secret references (1Password via fnox)            |
-| `.mise/tasks/`     | Task automation (flatcar VM lifecycle, terraform)         |
+| Path             | Purpose                                                   |
+| ---------------- | --------------------------------------------------------- |
+| `infra/flatcar/` | Butane → Ignition host configs (`base.bu` + per-host)     |
+| `infra/k0s/`     | k0sctl cluster definitions                                |
+| `infra/k8s/`     | Flux GitOps cluster config (`kyz` site: apps, groups, ks) |
+| `infra/cdktn/`   | Terraform as TypeScript: Cloudflare, Tailscale, 1Password |
+| `fnox.toml`      | Project secret references (1Password via fnox)            |
+| `.mise/tasks/`   | Task automation (flatcar VM lifecycle, terraform)         |
 
 ## 🔧 Infrastructure
 
@@ -65,11 +65,11 @@ Key platform apps:
 
 ### 🌐 Terraform
 
-Cloud resources, managed with Terraform:
+Cloud resources, managed with Terraform written in TypeScript (CDK Terrain):
 
-- **Cloudflare** — DNS, zones and zone settings (`infra/terraform/cloudflare/`)
-- **Porkbun** — registrar nameserver delegation, in the same workspace (`porkbun.tf`)
-- **Terraform Cloud** — workspace management (`infra/terraform/tf-cloud/`)
+- **Cloudflare** — DNS, zones and zone settings (`infra/cdktn/stacks/cloudflare.ts`)
+- **Porkbun** — registrar nameserver delegation, in the same stack
+- **Terraform Cloud** — workspace management (`infra/cdktn/stacks/tf-cloud.ts`)
 
 ### 🔐 Secrets
 

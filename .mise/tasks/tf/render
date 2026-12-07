@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+#MISE description="Copy the synthesized stacks into infra/cdktn/rendered (committed for Flux)"
+#MISE depends=["tf:validate"]
+#
+# cdktn writes to cdktf.out, which is gitignored. The tofu-controller reads files
+# from git, so the stacks it applies are copied to rendered/, which is tracked.
+# The copy logic lives in tf-render-lib.sh so tf:render-check uses the same code.
+set -euo pipefail
+
+source "${MISE_PROJECT_ROOT}/.mise/lib/tf-render.sh"
+
+cd "${MISE_PROJECT_ROOT}/infra/cdktn"
+
+rm -rf rendered
+render_stacks rendered
+echo "Rendered: $(find rendered -name cdk.tf.json | wc -l) stacks"

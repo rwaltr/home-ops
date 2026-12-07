@@ -4,14 +4,14 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ./helmrelease.yaml
-  - ./element.yaml
+  - ./sable.yaml
   - ./kanidm-oauth2client.yaml
   - ./generator.yaml
   - ./externalsecret.yaml
   - ./ocirepository.yaml
 configMapGenerator:
-  - name: element-config
+  - name: sable-config
     files:
-      - config.json=./element-config.json
+      - config.json=./sable-config.json
 generatorOptions:
   disableNameSuffixHash: true

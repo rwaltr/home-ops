@@ -11,6 +11,16 @@ spec:
     receiver: pushover
     repeatInterval: 12h
     routes:
+      # Televec sees every alert first (televec ADR 0002). `continue: true` lets
+      # the routes below still decide paging, so Televec never swallows a page.
+      # It drops InfoInhibitor and Watchdog itself. The webhook has no auth; the
+      # televec NetworkPolicy limits callers to Alertmanager and Forgejo.
+      - receiver: televec
+        continue: true
+        matchers:
+          - name: alertname
+            value: InfoInhibitor|Watchdog
+            matchType: "!~"
       - receiver: blackhole
         matchers:
           - name: alertname
@@ -81,6 +91,11 @@ spec:
 
   receivers:
     - name: blackhole
+    - name: televec
+      webhookConfigs:
+        - url: http://televec.default.svc.cluster.local:8080/webhook/alertmanager
+          sendResolved: true
+          maxAlerts: 50
     - name: pushover
       pushoverConfigs:
         - html: true

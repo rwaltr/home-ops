@@ -37,6 +37,42 @@ spec:
         strategy: Recreate
         annotations:
           reloader.stakater.com/auto: "true"
+        initContainers:
+          # Navidrome loads .ndp files from /data/plugins. Pin the plugin release
+          # and verify its upstream GitHub asset digest before installing it.
+          install-audiomuse:
+            image:
+              repository: docker.io/curlimages/curl
+              tag: 8.11.1@sha256:c1fe1679c34d9784c1b0d1e5f62ac0a79fca01fb6377cdd33e90473c6f9f9a69
+            command: ["/bin/sh", "-ec"]
+            args:
+              - |
+                plugin=/data/plugins/audiomuseai.ndp
+                tmp=/data/plugins/audiomuseai.ndp.tmp
+                expected=da8512c4f3b2d3a58fea611e3ab36c7ad53e7ddc7c9d9b16231101ae98809ed8
+                mkdir -p /data/plugins
+                if [ -f "$plugin" ] && echo "$expected  $plugin" | sha256sum -c -; then
+                  exit 0
+                fi
+                curl --fail --location --silent --show-error --retry 3 \
+                  --output "$tmp" \
+                  https://github.com/NeptuneHub/AudioMuse-AI-NV-plugin/releases/download/v12/audiomuseai.ndp
+                echo "$expected  $tmp" | sha256sum -c -
+                mv "$tmp" "$plugin"
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              runAsNonRoot: true
+              runAsUser: 1000
+              runAsGroup: 1000
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 16Mi
+              limits:
+                memory: 64Mi
         containers:
           app:
             image:
@@ -47,6 +83,15 @@ spec:
               ND_MUSICFOLDER: /music
               ND_DATAFOLDER: /data
               ND_LOGLEVEL: info
+              ND_PLUGINS_ENABLED: "true"
+              ND_PLUGINS_AUTORELOAD: "true"
+              # AudioMuse must be first: Navidrome uses the first sonic agent
+              # that supports Instant Mix.
+              ND_AGENTS: audiomuseai,lastfm,deezer
+              # Upstream's plugin README sets this. It turns the artist-info cache
+              # off so the plugin's getArtistInfo answers are never stale. The cost
+              # is one extra call per artist view. Drop it if that gets noisy.
+              ND_DEVARTISTINFOTIMETOLIVE: 1s
               # Refuse to start as uid 0. The image's default user IS root
               # (image config has no User), so this is the guard that keeps a
               # future values edit from silently running the server as root.

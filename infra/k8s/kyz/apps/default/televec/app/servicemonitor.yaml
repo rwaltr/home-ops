@@ -1,0 +1,20 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/servicemonitor_v1.json
+# Televec's /metrics on its own port (9464): pi-durable and pi-ai metrics plus
+# televec.* counters. No auth: the NetworkPolicy admits only Prometheus, and the
+# metrics carry no content (bounded labels, no Case ids).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: televec
+spec:
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
+  namespaceSelector:
+    matchNames:
+      - default
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: televec

@@ -1,7 +1,7 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/source.toolkit.fluxcd.io/ocirepository_v1.json
-# NOTE: no dedicated Tuwunel/Element chart — the shared app-template chart,
-# pinned per repo convention. Both HelmReleases in this directory reference it.
+# NOTE: no dedicated Tuwunel/Sable chart — the shared app-template chart,
+# pinned per repo convention. Every HelmRelease in this directory references it.
 apiVersion: source.toolkit.fluxcd.io/v1
 kind: OCIRepository
 metadata:

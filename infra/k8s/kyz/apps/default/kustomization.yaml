@@ -35,14 +35,16 @@ resources:
   - ./unmanic/ks.yaml
   - ./degoog/ks.yaml
   - ./hermes/ks.yaml
+  - ./televec/ks.yaml
   - ./radicale/ks.yaml
   - ./freshrss/ks.yaml
   - ./forgejo/ks.yaml
   - ./navidrome/ks.yaml
+  - ./audiomuse/ks.yaml
   - ./kavita/ks.yaml
   - ./audiobookshelf/ks.yaml
-  - ./homebox/ks.yaml
-  - ./homebox-companion/ks.yaml
+  - ./kept/ks.yaml
+  - ./rustfs/ks.yaml
   - ./homepage/ks.yaml
   - ./beancount-stack/ks.yaml
   - ./it-tools/ks.yaml

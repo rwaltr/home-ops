@@ -16,6 +16,10 @@ task.timings = true
 "github:fluxcd/flux2" = "latest"
 kubectl = "latest"
 terraform = "latest"
+# CDK Terrain (infra/cdktn). It needs node >= 22.23.4. Pinned because the global mise
+# config carries a node 26 alpha that npm itself rejects.
+node = "24"
+"npm:cdktn-cli" = "0.25.2"
 "github:derailed/k9s" = "latest"
 "github:k0sproject/k0sctl" = "latest"
 
@@ -45,8 +49,7 @@ uv = "latest"
 "pipx:yamllint" = "latest"
 typos = "latest"
 
-# Security & IaC analysis — hk.pkl `slow` steps and CI
-tflint = "latest"
+# Security analysis — hk.pkl `slow` steps and CI
 trivy = "latest"
 gitleaks = "latest"
 
@@ -64,7 +67,7 @@ pkl = "latest"
 # Tips:
 #   - View dependency tree: mise tasks deps flatcar:bootstrap
 #   - Watch for changes:   mise watch flatcar:build
-#   - Pass extra args to underlying tools: mise run tf:plan cloudflare -- -target=x
+#   - Pass extra args to underlying tools: mise run tf:apply cloudflare -- --auto-approve
 #   - Destructive tasks (flatcar:clean, tf:apply) prompt for confirmation
 
 [env]

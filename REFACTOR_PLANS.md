@@ -2536,6 +2536,18 @@ retried, which is the behaviour we want from a proxy that is the only door.
   failed` through *both* proxies at the time — a pre-existing outage, and the reason
   the cutover looks safe rather than proven for `intel-vl`.
 
+### 2026-12-01 — HomeBox and homebox-companion are removed, Kept is the inventory
+
+Kept replaced HomeBox (see `docs/kept.md`). Deleted whole: `homebox` and
+`homebox-companion` (apps, Kustomizations, OAuth2 client, ExternalSecrets),
+`docs/homebox.md`, the `homebox` MCP server in `.pi/mcp.json` and the
+`HOMEBOX_TOKEN` entry in `fnox.toml`. Earlier entries that mention them stay as
+history.
+
+**What git could not remove.** Three 1Password items (`homebox`, `homebox-mcp`,
+`homebox-companion`) and the kopia repository data on `tank/backup/k8s`. The
+`homebox-data` PVC is owned by the HelmRelease, so prune most likely deletes it.
+
 ## Open questions
 
 - [ ] Controlled reboot mechanism for OS updates: kured vs manual?

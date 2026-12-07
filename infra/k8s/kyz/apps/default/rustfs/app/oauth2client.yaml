@@ -1,0 +1,29 @@
+---
+# RustFS Console SSO is limited to a dedicated Kanidm group. Consumers authenticate to
+# the S3 API with their own bucket-scoped service credential, never this login.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmOAuth2Client
+metadata:
+  name: rustfs
+spec:
+  kanidmRef:
+    name: kanidm
+    namespace: identity
+  displayname: RustFS
+  origin: https://rustfs.waltr.tech
+  redirectUrl:
+    - https://rustfs.waltr.tech/rustfs/admin/v3/oidc/callback/default
+  scopeMap:
+    - group: rustfs_admins
+      scopes:
+        - openid
+        - profile
+        - email
+        - groups
+  disableConsentPrompt: true
+  preferShortUsername: true
+  secretKeyAliases:
+    clientId:
+      - RUSTFS_IDENTITY_OPENID_CLIENT_ID
+    clientSecret:
+      - RUSTFS_IDENTITY_OPENID_CLIENT_SECRET

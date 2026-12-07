@@ -223,7 +223,7 @@ rather than granting administration to a daily-use person.
 
 **Give the account a mail address.** Kanidm only emits the `email` claim when the
 account has a primary mail attribute set, and clients key their users on it. HomeBox
-refuses the login outright (`no email found in token claims`), and both
+refused the login outright (`no email found in token claims`), and both
 django-allauth (Paperless) and Grafana use the address to match or create the local
 account. `personAttributes.mail` is a list and the first entry is the primary:
 

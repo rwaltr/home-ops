@@ -1,0 +1,20 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ./consumer-floccus.yaml
+  - ./credentials.yaml
+  - ./helmrelease.yaml
+  - ./helmrepository.yaml
+  - ./http-route.yaml
+  - ./network-policy.yaml
+  - ./oauth2client.yaml
+  - ./persistentvolumeclaim.yaml
+  - ./provisioner.yaml
+configMapGenerator:
+  - name: rustfs-provisioner
+    files:
+      - provision.sh=./resources/provision.sh
+generatorOptions:
+  disableNameSuffixHash: true

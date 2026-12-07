@@ -1,0 +1,46 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/postgresql.cnpg.io/cluster_v1.json
+# AudioMuse stores its setup wizard, server credentials, API tokens, catalogue and
+# task queue in PostgreSQL. The application-specific plugin directories have separate
+# PVCs. Bootstrap this new database with initdb; docs/audiomuse.md records the restore
+# stanza to use if this Cluster ever needs to be recreated from its Barman backup.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: audiomuse-postgres
+  annotations:
+    cnpg.io/skipEmptyWalArchiveCheck: "enabled"
+spec:
+  bootstrap:
+    initdb:
+      database: audiomuse
+      owner: audiomuse
+      secret:
+        name: audiomuse-postgres-credentials
+  enablePDB: false
+  enableSuperuserAccess: false
+  externalClusters:
+    - name: audiomuse-postgres
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: audiomuse-postgres
+          serverName: audiomuse-postgres-pg15
+  # AudioMuse's deployment docs recommend PostgreSQL 15 and warn other majors may fail.
+  imageName: ghcr.io/cloudnative-pg/postgresql:15.20-standard-bookworm@sha256:a475d65ba80c87c5d6c49b902952c668f31c9c0aea7b6e33f1b1f55f5cd5aeb1
+  instances: 1
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: audiomuse-postgres
+        serverName: audiomuse-postgres-pg15
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+  storage:
+    size: 8Gi
+    storageClass: openebs-hostpath

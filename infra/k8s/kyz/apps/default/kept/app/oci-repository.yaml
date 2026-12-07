@@ -1,0 +1,11 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/source.toolkit.fluxcd.io/ocirepository_v1.json
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: kept
+spec:
+  interval: 1h
+  url: oci://ghcr.io/keptinventory/charts/kept
+  ref:
+    digest: sha256:e08fd71f33724adb62f8b4b98a48c65747cf12d1a8cfb1bb90b870f1d7049acc

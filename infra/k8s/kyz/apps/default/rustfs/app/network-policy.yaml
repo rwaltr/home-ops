@@ -1,0 +1,53 @@
+---
+# Only the internal Gateway can reach the console or S3 API. RustFS reaches
+# Kanidm through the same Gateway for OIDC discovery and token exchange.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: rustfs
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: rustfs
+      app.kubernetes.io/instance: rustfs
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: network
+      ports:
+        - protocol: TCP
+          port: 9000
+        - protocol: TCP
+          port: 9001
+    # The provisioner (provisioner.yaml) creates the bucket and service account over
+    # the S3 and admin API. Without this rule the policy would shut it out.
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: rustfs-provisioner
+      ports:
+        - protocol: TCP
+          port: 9000
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: network
+      ports:
+        - protocol: TCP
+          port: 443
+        - protocol: TCP
+          port: 10443

@@ -28,14 +28,13 @@ Everything that used to point at `litellm.default.svc.cluster.local:4000` now po
 at **8082, the unauthenticated in-cluster listener** — same trust boundary as before,
 since every one of them shared litellm's master key:
 
-| Consumer            | Model                | Env                         |
-| ------------------- | -------------------- | --------------------------- |
-| `hermes`            | local aliases        | `providers.agentgateway`    |
-| `homebox-companion` | `qwen3.8-omni-flash` | `HBC_LLM_API_BASE`          |
-| `paperless`         | `intel-vl`           | `PAPERLESS_AI_LLM_ENDPOINT` |
+| Consumer    | Model         | Env                         |
+| ----------- | ------------- | --------------------------- |
+| `hermes`    | local aliases | `providers.agentgateway`    |
+| `paperless` | `intel-vl`    | `PAPERLESS_AI_LLM_ENDPOINT` |
 
-8082 wants no key, so each of those app configs carries a placeholder (`unused`)
-rather than a Secret — the OpenAI-shaped clients refuse to run without one.
+8082 wants no key, so the in-cluster callers on that listener carry a placeholder
+(`unused`) rather than a Secret — the OpenAI-shaped clients refuse to run without one.
 
 **One consumer cannot move in git.** Home Assistant's native LiteLLM integration
 (Settings → Devices & services) is config-flow only and lives in `.storage` on the HA
@@ -54,7 +53,7 @@ no key ever appears in the ConfigMap or in git. Three keys are wired this way:
 
 | Env                      | Source                                             |
 | ------------------------ | -------------------------------------------------- |
-| `OPENROUTER_API_KEY`     | `hermes-secret` — the same item hermes reads       |
+| `OPENROUTER_API_KEY`     | `hermes-secret` — the sysadmin agent's key         |
 | `DANMANNERS_LLM_API_KEY` | 1P `llm.cloud.danmanners.com` / `credential`       |
 | `CLIPROXYAPI_API_KEY`    | 1P `cliproxyapi` / `password`, minted by Terraform |
 
@@ -78,8 +77,8 @@ request leaves the house and whether it is billed:
 
 | Alias                 | Backend       | Notes                                                                  |
 | --------------------- | ------------- | ---------------------------------------------------------------------- |
-| `deepseek-v4.1-flash` | OpenRouter    | Cloud, billed. The default for hermes and the phone clients.           |
-| `qwen3.8-omni-flash`  | OpenRouter    | Cloud. **Vision + audio + video.** homebox-companion's default.        |
+| `deepseek-v4.1-flash` | OpenRouter    | Cloud, billed. The sysadmin Hermes fallback and phone-client default.  |
+| `qwen3.8-omni-flash`  | OpenRouter    | Cloud. **Vision + audio + video.**                                     |
 | `gpt-5.6-luna`        | OpenRouter    | Cloud. **Vision**; 404s on a video part.                               |
 | `voyage-code-4`       | OpenRouter    | Cloud. Embeddings, 1024 dims. Not on any client's allow-list.          |
 | `nvidia-llama`        | Dan's gateway | Self-hosted `inkling-2-mini` (vLLM), 151k context. Best local pick.    |
@@ -88,8 +87,7 @@ request leaves the house and whether it is billed:
 | `gptoss-llama`        | Dan's gateway | Self-hosted `gpt-oss-20b-f16`, 114k context.                           |
 | `claude-*-5-5`        | cliproxyapi   | The paid subscription. `pi` only — see the allow-lists below.          |
 
-The two OpenRouter vision aliases exist for photo/video intake (homebox-companion and
-the walkthrough-to-CSV route). Both read image barcodes well enough to be useful but
+The two OpenRouter vision aliases exist for photo/video intake (the walkthrough-to-CSV route). Both read image barcodes well enough to be useful but
 not perfectly: on a 49-frame test, each produced one ISBN-13 whose check digit did
 **not** validate, while the same library read in a single native-video pass
 validated 3/3. Validate the check digit before trusting a barcode, and prefer a
@@ -121,19 +119,32 @@ not local.
 
 ## Failover chains
 
-Four virtual models give one name per capability tier. Work stays on the proven,
-low-cost Luna model; deep and max start on the Claude subscription, then drop to
-Luna when that subscription is exhausted rather than paying OpenRouter's Claude
-prices.
+Four virtual models give one name per capability tier. They are the same chains as
+pi's router (`~/.config/pi/agent/extensions/go-fallback.ts`, `CHAINS`), so a client
+that names a tier gets what pi would pick for it. Each tier starts on a subscription,
+tries the other subscription, then pays OpenRouter for a cheaper twin. A spent Claude
+subscription drops to Luna, never to OpenRouter's Claude, which costs 15-30x more per
+turn.
 
-| Alias        | priority 0               | priority 1                 | priority 2        | priority 3        |
-| ------------ | ------------------------ | -------------------------- | ----------------- | ----------------- |
-| `auto-quick` | `go/deepseek-v4.1-flash` | `deepseek-v4.1-flash` (OR) |                   |                   |
-| `auto-work`  | `go/gpt-6-luna`          | `gpt-6-luna` (OR)          |                   |                   |
-| `auto-deep`  | `claude-sonnet-5-5`      | `go/gpt-6-luna`            | `gpt-6-luna` (OR) |                   |
-| `auto-max`   | `claude-opus-5-5`        | `claude-sonnet-5-5`        | `go/gpt-6-luna`   | `gpt-6-luna` (OR) |
+| Alias        | priority 0               | priority 1           | priority 2                 | priority 3              |
+| ------------ | ------------------------ | -------------------- | -------------------------- | ----------------------- |
+| `auto-quick` | `go/deepseek-v4.1-flash` | `claude-haiku-5-5`   | `deepseek-v4.1-flash` (OR) |                         |
+| `auto-work`  | `go/gpt-6-luna`          | `claude-sonnet-5-5`  | `gpt-6-luna` (OR)          |                         |
+| `auto-deep`  | `claude-sonnet-5-5`      | `go/gpt-6-luna-high` | `gpt-6-luna-high` (OR)     |                         |
+| `auto-max`   | `claude-opus-5-5`        | `claude-sonnet-5-5`  | `go/gpt-6-luna-xhigh`      | `gpt-6-luna-xhigh` (OR) |
 
 (OR = OpenRouter.)
+
+The `-high` and `-xhigh` targets are Luna with `overrides.reasoning_effort` pinned:
+a cheaper stand-in for Claude thinks harder. `overrides` beats the caller's own
+`reasoning_effort`. OpenRouter accepts `low` through `xhigh` for Luna (checked
+2026-12-06). Go was out of monthly quota then, so its acceptance of `xhigh` is not
+verified.
+
+One part of pi's router is not here. At 200k+ context tokens pi moves the Claude links
+first, because Go prices Luna by context there. A virtual model cannot target another
+virtual model, so that reorder needs a callout router. Everything else, including the
+quota parking, is health eviction on the gateway side.
 
 The targets are `visibility: internal`, so they do not appear in `/v1/models` and
 cannot be requested directly. The alias is the only name a client sees.
@@ -229,7 +240,7 @@ hostname split would not be, since the `Host` header is client-controlled.
 `mode: strict` matters. The default is `optional`, which validates a key when one
 is present and lets unauthenticated requests through.
 
-Keys are minted by `infra/terraform/bootstrap/agentgateway-clients.tf` into the
+Keys are minted by `infra/cdktn/stacks/bootstrap.ts` into the
 `home-ops` vault — one item per client, consumed as `keys[].key` by environment
 substitution. A key's `metadata` carries the client identity, and that becomes the
 CEL variable `apiKey.client`, which the model allow-lists and the MCP
@@ -248,15 +259,10 @@ to any client that can read its own session id.
 | `pebble-index` | `pebble-index` | `deepseek-v4.1-flash`                                      | `home-assistant`, `home-assistant-control` |
 | `pi`           | `pi`           | the three `claude-*-5-5` aliases, the four `auto-*` chains | all four targets                           |
 
-Claude is deliberately absent from the phone clients' allow-lists: it is the paid
-subscription, and a leaked client key should not be able to spend it. `pi` is the
-exception — it is the operator's own agent client, and the subscription is the one
-credential it cannot hold itself. It reaches every other model directly, so its
-allow-list is the three subscription aliases and nothing else, and a request for any
-other model through this door is refused rather than silently served. `allowedModels`
-also
-filters `/v1/models`, and a disallowed model is refused before any provider is
-contacted.
+Direct Claude model aliases are absent from phone-client allow-lists because they
+consume the paid subscription. `pi` is the operator's client and can request those
+aliases directly. `allowedModels` also filters `/v1/models`, and a
+disallowed model is refused before any provider is contacted.
 
 ### Verified live
 

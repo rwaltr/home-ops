@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+#MISE description="Seed Kept's CNPG backup prefix before first Flux install"
+set -euo pipefail
+source "${MISE_PROJECT_ROOT}/.mise/lib/common.sh"
+
+# The Kept CNPG cluster needs its owner and superuser Secrets during initdb. Both are
+# generated in the cluster, so the generators must exist before the ExternalSecrets
+# that read them. The generic cnpg:seed task applies only the Barman ObjectStore secret.
+dir="${MISE_PROJECT_ROOT}/infra/k8s/kyz/apps/default/kept/app"
+for manifest in "${dir}/generators.yaml" "${dir}/external-secret-db.yaml" "${dir}/external-secret-postgres.yaml"; do
+  [[ -f "$manifest" ]] || die "missing Kept manifest: ${manifest}"
+  # -n default: the manifests carry no namespace (Flux sets it), so applying them
+  # into whatever namespace the kubeconfig context points at would create
+  # Secrets nothing reads.
+  kubectl -n default apply --server-side --force-conflicts \
+    --field-manager=kustomize-controller -f "$manifest" >/dev/null
+done
+for secret in kept-db-roles kept-postgres-superuser; do
+  kubectl -n default wait externalsecret "$secret" \
+    --for=condition=Ready --timeout=2m >/dev/null
+done
+mise run cnpg:seed default kept

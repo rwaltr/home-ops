@@ -5,10 +5,12 @@ kind: Kustomization
 namespace: flux-system
 
 components:
-  # - ../../components/alerts
+  - ../../components/alerts
 
 resources:
   - ./namespace.yaml
   - ./flux-instance/ks.yaml
   - ./flux-operator/ks.yaml
   - ./konflate/ks.yaml
+  - ./tofu-controller/ks.yaml
+  - ./tofu-tailscale/ks.yaml

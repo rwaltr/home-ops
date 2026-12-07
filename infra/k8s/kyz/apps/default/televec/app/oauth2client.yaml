@@ -1,0 +1,30 @@
+---
+# Sign-in for Televec's status page, enforced by Envoy Gateway (securitypolicy.yaml),
+# not by Televec. kaniop mints `televec-kanidm-oauth2-credentials`. Only the
+# `televec_admins` group is scoped, so Kanidm refuses everyone else at sign-in.
+# The aliases are the key names Envoy Gateway's SecurityPolicy reads.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmOAuth2Client
+metadata:
+  name: televec
+spec:
+  kanidmRef:
+    name: kanidm
+    namespace: identity
+  displayname: Televec
+  origin: https://televec.waltr.tech
+  redirectUrl:
+    - https://televec.waltr.tech/oauth2/callback
+  scopeMap:
+    - group: televec_admins
+      scopes:
+        - openid
+        - profile
+        - email
+  disableConsentPrompt: true
+  preferShortUsername: true
+  secretKeyAliases:
+    clientId:
+      - client-id
+    clientSecret:
+      - client-secret

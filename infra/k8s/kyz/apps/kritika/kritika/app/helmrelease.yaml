@@ -45,7 +45,10 @@ spec:
           privateKey: { env: FORGEJO_PRIVATE_KEY }
           webhookSecret: { env: FORGEJO_WEBHOOK_SECRET }
           # Forgejo marks no account as a bot; without this, Renovate's PRs
-          # count as a person's and `pr.bot` below is never true.
+          # count as a person's. Televec is deliberately NOT listed: kritika
+          # ignores comments from listed bots ("follow-up ignored: author is a
+          # bot"), so Televec's `@kritika review` and replies to findings were
+          # dropped. Its PRs are matched by login in `approve` below instead.
           bots: [renovate]
       providers:
         # agentgateway's unauthenticated in-cluster listener (8082): no key to
@@ -68,16 +71,20 @@ spec:
         model: agentgateway/claude-sonnet-5-5
         # Used when the subscription refuses (rate limit, session expired).
         fallback: agentgateway/deepseek-v4.1-flash
-        # The one approval master needs, for Renovate's and rwaltr's PRs:
-        # kritika approves when its review finds nothing at P0/P1. For
-        # Renovate, Forgejo's merge-when-checks-succeed then merges. Set
-        # here, not in a repo's .kritika.yaml, so a PR cannot widen it.
-        # Add future bot accounts to `bots` above and to this expression.
-        # Everything else still needs rwaltr's approval.
+        # The one approval master needs, for Renovate's, Televec's and
+        # rwaltr's PRs: kritika approves when its review finds nothing at
+        # P0/P1. For Renovate, Forgejo's merge-when-checks-succeed then
+        # merges. Televec's pr_await_review merges its own home-ops PRs on
+        # this approval (ADR 0007, hold lifted 2026-12-06). This expression
+        # cannot read paths, so Televec's tool refuses PRs touching its own
+        # deployment or this directory. Set here, not in a repo's
+        # .kritika.yaml, so a PR cannot widen it. Add future bot accounts to
+        # `bots` above and to this expression. Everything else still needs
+        # rwaltr's approval.
         approve:
           when:
             - name: trusted-authors
-              expr: (pr.bot && pr.author == "renovate") || pr.author == "rwaltr"
+              expr: (pr.bot && pr.author == "renovate") || pr.author in ["televec", "rwaltr"]
       # Similar-code index: what bjw-s runs. Changing model/dims drops every index.
       embedding:
         model: agentgateway/voyage-code-4

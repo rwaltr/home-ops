@@ -1,0 +1,43 @@
+---
+# One consumer of the shared RustFS: a bucket plus a keypair scoped to it.
+# To add another, copy this file, change the three names and the bucket, and add the
+# Secret to the provisioner's volumes (provisioner.yaml). docs/rustfs.md has the
+# steps. The provisioner finds consumers by the directories mounted under /consumers.
+#
+# The keypair is generated here, then created inside RustFS by the provisioner. Read
+# it once from the cluster to put it into the client.
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: s3-floccus
+spec:
+  length: 32
+  digits: 12
+  symbols: 0
+  encoding: hex
+  allowRepeat: true
+  secretKeys:
+    - ACCESS
+    - SECRET
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/external-secrets.io/externalsecret_v1.json
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: s3-floccus
+spec:
+  refreshInterval: "0"
+  target:
+    name: s3-floccus
+    template:
+      data:
+        S3_ACCESS_KEY: "{{ .ACCESS | trunc 32 }}"
+        S3_SECRET_KEY: "{{ .SECRET }}"
+        S3_BUCKET: floccus-bookmarks
+        S3_DESCRIPTION: Floccus browser bookmark sync
+  dataFrom:
+    - sourceRef:
+        generatorRef:
+          apiVersion: generators.external-secrets.io/v1alpha1
+          kind: Password
+          name: s3-floccus

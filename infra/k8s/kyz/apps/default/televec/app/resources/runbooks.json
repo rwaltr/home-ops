@@ -1,0 +1,329 @@
+{
+  "runbooks": [
+    {
+      "id": "flux-reconcile-actions-runner",
+      "verb": "flux reconcile",
+      "target": {
+        "kind": "*",
+        "namespace": "actions-runner",
+        "name": "*"
+      },
+      "condition": {
+        "maxPerHour": 20
+      }
+    },
+    {
+      "id": "annotate-requested-at-actions-runner",
+      "verb": "kubectl annotate",
+      "target": {
+        "kind": "*",
+        "namespace": "actions-runner",
+        "name": "*"
+      },
+      "annotation": "reconcile.fluxcd.io/requestedAt",
+      "condition": {
+        "maxPerHour": 20
+      }
+    },
+    {
+      "id": "flux-reconcile-cert-manager",
+      "verb": "flux reconcile",
+      "target": {
+        "kind": "*",
+        "namespace": "cert-manager",
+        "name": "*"
+      },
+      "condition": {
+        "maxPerHour": 20
+      }
+    },
+    {
+      "id": "annotate-requested-at-cert-manager",
+      "verb": "kubectl annotate",
+      "target": {
+        "kind": "*",
+        "namespace": "cert-manager",
+        "name": "*"
+      },
+      "annotation": "reconcile.fluxcd.io/requestedAt",
+      "condition": {
+        "maxPerHour": 20
+      }
+    },
+    {
+      "id": "flux-reconcile-cnpg-system",
+      "verb": "flux reconcile",
+      "target": {
+        "kind": "*",
+        "namespace": "cnpg-system",
+        "name": "*"
+      },
+      "condition": {
+        "maxPerHour": 20
+      }
+    },
+    {
+      "id": "annotate-requested-at-cnpg-system",
+      "verb": "kubectl annotate",
+      "target": {
+        "kind": "*",
+        "namespace": "cnpg-system",
+        "name": "*"
+      },
+      "annotation": "reconcile.fluxcd.io/requestedAt",
+      "condition": {
+        "maxPerHour": 20
+      }
+    },
+    {
+      "id": "flux-reconcile-default",
+      "verb": "flux reconcile",
+      "target": {
+        "kind": "*",
+        "namespace": "default",
+        "name": "*"
+      },
+      "condition": {
+        "maxPerHour": 20
+      }
+    },
+    {
+      "id": "annotate-requested-at-default",
+      "verb": "kubectl annotate",
+      "target": {
+        "kind": "*",
+        "namespace": "default",
+        "name": "*"
+      },
+      "annotation": "reconcile.fluxcd.io/requestedAt",
+      "condition": {
+        "maxPerHour": 20
+      }
+    },
+    {
+      "id": "flux-reconcile-external-secrets",
+      "verb": "flux reconcile",
+      "target": {
+        "kind": "*",
+        "namespace": "external-secrets",
+        "name": "*"
+      },
+      "condition": {
+        "maxPerHour": 20
+      }
+    },
+    {
+      "id": "annotate-requested-at-external-secrets",
+      "verb": "kubectl annotate",
+      "target": {
+        "kind": "*",
+        "namespace": "external-secrets",
+        "name": "*"
+      },
+      "annotation": "reconcile.fluxcd.io/requestedAt",
+      "condition": {
+        "maxPerHour": 20
+      }
+    },
+    {
+      "id": "flux-reconcile-identity",
+      "verb": "flux reconcile",
+      "target": {
+        "kind": "*",
+        "namespace": "identity",
+        "name": "*"
+      },
+      "condition": {
+        "maxPerHour": 20
+      }
+    },
+    {
+      "id": "annotate-requested-at-identity",
+      "verb": "kubectl annotate",
+      "target": {
+        "kind": "*",
+        "namespace": "identity",
+        "name": "*"
+      },
+      "annotation": "reconcile.fluxcd.io/requestedAt",
+      "condition": {
+        "maxPerHour": 20
+      }
+    },
+    {
+      "id": "flux-reconcile-kopiur-system",
+      "verb": "flux reconcile",
+      "target": {
+        "kind": "*",
+        "namespace": "kopiur-system",
+        "name": "*"
+      },
+      "condition": {
+        "maxPerHour": 20
+      }
+    },
+    {
+      "id": "annotate-requested-at-kopiur-system",
+      "verb": "kubectl annotate",
+      "target": {
+        "kind": "*",
+        "namespace": "kopiur-system",
+        "name": "*"
+      },
+      "annotation": "reconcile.fluxcd.io/requestedAt",
+      "condition": {
+        "maxPerHour": 20
+      }
+    },
+    {
+      "id": "flux-reconcile-kritika",
+      "verb": "flux reconcile",
+      "target": {
+        "kind": "*",
+        "namespace": "kritika",
+        "name": "*"
+      },
+      "condition": {
+        "maxPerHour": 20
+      }
+    },
+    {
+      "id": "annotate-requested-at-kritika",
+      "verb": "kubectl annotate",
+      "target": {
+        "kind": "*",
+        "namespace": "kritika",
+        "name": "*"
+      },
+      "annotation": "reconcile.fluxcd.io/requestedAt",
+      "condition": {
+        "maxPerHour": 20
+      }
+    },
+    {
+      "id": "flux-reconcile-network",
+      "verb": "flux reconcile",
+      "target": {
+        "kind": "*",
+        "namespace": "network",
+        "name": "*"
+      },
+      "condition": {
+        "maxPerHour": 20
+      }
+    },
+    {
+      "id": "annotate-requested-at-network",
+      "verb": "kubectl annotate",
+      "target": {
+        "kind": "*",
+        "namespace": "network",
+        "name": "*"
+      },
+      "annotation": "reconcile.fluxcd.io/requestedAt",
+      "condition": {
+        "maxPerHour": 20
+      }
+    },
+    {
+      "id": "flux-reconcile-o11y",
+      "verb": "flux reconcile",
+      "target": {
+        "kind": "*",
+        "namespace": "o11y",
+        "name": "*"
+      },
+      "condition": {
+        "maxPerHour": 20
+      }
+    },
+    {
+      "id": "annotate-requested-at-o11y",
+      "verb": "kubectl annotate",
+      "target": {
+        "kind": "*",
+        "namespace": "o11y",
+        "name": "*"
+      },
+      "annotation": "reconcile.fluxcd.io/requestedAt",
+      "condition": {
+        "maxPerHour": 20
+      }
+    },
+    {
+      "id": "flux-reconcile-openebs",
+      "verb": "flux reconcile",
+      "target": {
+        "kind": "*",
+        "namespace": "openebs",
+        "name": "*"
+      },
+      "condition": {
+        "maxPerHour": 20
+      }
+    },
+    {
+      "id": "annotate-requested-at-openebs",
+      "verb": "kubectl annotate",
+      "target": {
+        "kind": "*",
+        "namespace": "openebs",
+        "name": "*"
+      },
+      "annotation": "reconcile.fluxcd.io/requestedAt",
+      "condition": {
+        "maxPerHour": 20
+      }
+    },
+    {
+      "id": "flux-reconcile-renovate",
+      "verb": "flux reconcile",
+      "target": {
+        "kind": "*",
+        "namespace": "renovate",
+        "name": "*"
+      },
+      "condition": {
+        "maxPerHour": 20
+      }
+    },
+    {
+      "id": "annotate-requested-at-renovate",
+      "verb": "kubectl annotate",
+      "target": {
+        "kind": "*",
+        "namespace": "renovate",
+        "name": "*"
+      },
+      "annotation": "reconcile.fluxcd.io/requestedAt",
+      "condition": {
+        "maxPerHour": 20
+      }
+    },
+    {
+      "id": "flux-reconcile-flux-system",
+      "verb": "flux reconcile",
+      "target": {
+        "kind": "kustomization",
+        "namespace": "flux-system",
+        "name": "*"
+      },
+      "condition": {
+        "maxPerHour": 10
+      },
+      "allowProtectedNamespaces": true
+    },
+    {
+      "id": "rollout-restart-default",
+      "verb": "kubectl rollout restart",
+      "target": {
+        "kind": "deployment",
+        "namespace": "default",
+        "name": "*"
+      },
+      "condition": {
+        "maxPerHour": 6
+      }
+    }
+  ]
+}

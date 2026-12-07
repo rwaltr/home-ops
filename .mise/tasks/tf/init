@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-#MISE description="Initialize Terraform in all terraform directories"
-for dir in infra/terraform/*/; do
-  echo "Initializing $dir"
-  terraform -chdir="$dir" init
-done
+#MISE description="Install the cdktn project's dependencies and generate the provider bindings"
+# Both are gitignored (node_modules, .gen), so a fresh clone needs this once. It is
+# cheap to repeat, which is why plan and apply depend on it.
+set -euo pipefail
+cd "${MISE_PROJECT_ROOT}/infra/cdktn"
+npm ci --no-audit --no-fund --loglevel=error
+cdktn get

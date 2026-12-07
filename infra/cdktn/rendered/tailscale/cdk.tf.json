@@ -1,0 +1,82 @@
+{
+  "//": {
+    "metadata": {
+      "backend": "cloud",
+      "cloud": "tfc",
+      "stackName": "tailscale",
+      "version": "0.25.2"
+    },
+    "outputs": {}
+  },
+  "provider": {
+    "tailscale": [
+      {}
+    ]
+  },
+  "resource": {
+    "tailscale_acl": {
+      "tailnet": {
+        "//": {
+          "metadata": {
+            "path": "tailscale/tailnet",
+            "uniqueId": "tailnet"
+          }
+        },
+        "acl": "${file(\"assets/policy/734E7F03E8666995CA891753498744CE/policy.hujson\")}"
+      }
+    },
+    "tailscale_dns_preferences": {
+      "tailnet": {
+        "//": {
+          "metadata": {
+            "path": "tailscale/dns_tailnet",
+            "uniqueId": "tailnet"
+          }
+        },
+        "magic_dns": true
+      }
+    },
+    "tailscale_dns_split_nameservers": {
+      "waltr_tech": {
+        "//": {
+          "metadata": {
+            "path": "tailscale/waltr_tech",
+            "uniqueId": "waltr_tech"
+          }
+        },
+        "domain": "waltr.tech",
+        "nameservers": [
+          "10.10.100.53"
+        ]
+      }
+    },
+    "tailscale_tailnet_settings": {
+      "tailnet": {
+        "//": {
+          "metadata": {
+            "path": "tailscale/settings_tailnet",
+            "uniqueId": "tailnet"
+          }
+        },
+        "acls_external_link": "https://github.com/rwaltr/home-ops/blob/main/infra/cdktn/policy.hujson",
+        "acls_externally_managed_on": true,
+        "https_enabled": true
+      }
+    }
+  },
+  "terraform": {
+    "cloud": {
+      "hostname": "app.terraform.io",
+      "organization": "rwaltr",
+      "workspaces": {
+        "name": "tailscale-provisioner"
+      }
+    },
+    "required_providers": {
+      "tailscale": {
+        "source": "tailscale/tailscale",
+        "version": "0.30.0"
+      }
+    }
+  }
+}

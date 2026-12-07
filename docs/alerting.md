@@ -10,10 +10,14 @@ alert-triage job is gone (2026-11-18, see `REFACTOR_PLANS.md`).
    `kube-prometheus-stack` rule set. This is the visible path: it exists as
    `ALERTS` series in Prometheus, so a window can be counted and attributed
    per alert name after the fact.
-2. **Flux notification-controller → Alertmanager's v2 API.** The `Alert` CR in
-   `flux-system` (any error-severity event) posts straight to the Alertmanager
-   API and never appears in `ALERTS` at all. `exclusionList` is in
-   `infra/k8s/kyz/apps/flux-system/flux-instance/app/notifications.yaml`.
+2. **Flux notification-controller → Alertmanager's v2 API.** An `Alert` CR (any
+   error-severity event) posts straight to the Alertmanager API and never
+   appears in `ALERTS` at all. An `Alert` only sees its own namespace, so the
+   `alerts` component (`infra/k8s/kyz/components/alerts/`) is listed in the
+   `kustomization.yaml` of `flux-system`, `cert-manager`, `external-secrets` and
+   `kube-system`. `exclusionList` is in
+   `infra/k8s/kyz/components/alerts/notifications.yaml`. Other namespaces have no
+   `Alert`, so their Flux errors do not page.
 
 A review built only from Prometheus therefore under-counts. The
 `cluster-alert-review` skill carries the query set and the counting rules.
@@ -30,19 +34,26 @@ The live routing table is generated from the `AlertmanagerConfig` CR in
   Prometheus. Used for `InfoInhibitor`, `Watchdog`, and Unmanic's by-design CPU
   alerts. Blackholing is a routing decision, never a silence or a deleted rule.
 
-There is no agent receiver. Route order only decides which blackholes win
-(Alertmanager evaluates siblings first-match-wins and falls back to the root
-`pushover` when no child matched):
+- `televec` — a webhook to the Televec agent
+  (`http://televec.default.svc.cluster.local:8080/webhook/alertmanager`, see
+  [`docs/televec.md`](televec.md)). It never pages anyone.
 
-- the three blackhole routes come first;
+Alertmanager evaluates siblings first-match-wins and falls back to the root
+`pushover` when no child matched. The `televec` route is the exception that sets
+`continue: true`, so it never changes where an alert pages:
+
+- `televec` comes first, for every alert except `InfoInhibitor` and `Watchdog`,
+  with `continue: true`. Matching continues to the routes below;
+- the three blackhole routes come next;
 - `pushover` for `severity=critical`, then the root `pushover` fallback for
   everything else — one notification per alert, critical or not.
 
 ## Verifying routing
 
 1. `flux get ks -n o11y` — the app reconciled to the merge commit.
-2. `GET /api/v2/status` → `config.original`: only `pushover` and `blackhole`
-   remain as receivers, and no route names anything else.
+2. `GET /api/v2/status` → `config.original`: only `pushover`, `blackhole` and
+   `televec` are receivers, and no route names anything else. The `televec`
+   route is first and has `continue: true`.
 3. `GET /api/v2/alerts/groups` — a firing group's `receiver` field names the
    receiver it actually dispatches to. This is the end-to-end check; the config
    can be right while an existing group still points at the old receiver.

@@ -1,0 +1,27 @@
+---
+# Kept's OAuth2 client in Kanidm, managed by kaniop.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmOAuth2Client
+metadata:
+  name: kept
+spec:
+  kanidmRef:
+    name: kanidm
+    namespace: identity
+  displayname: Kept
+  origin: https://kept.waltr.tech
+  redirectUrl:
+    - https://kept.waltr.tech/api/auth/oidc/callback
+  scopeMap:
+    - group: idm_all_persons
+      scopes:
+        - openid
+        - profile
+        - email
+  disableConsentPrompt: true
+  preferShortUsername: true
+  secretKeyAliases:
+    clientId:
+      - KEPT_OIDC_CLIENT_ID
+    clientSecret:
+      - KEPT_OIDC_CLIENT_SECRET

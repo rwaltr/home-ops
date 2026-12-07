@@ -1,0 +1,27 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/core/persistentvolumeclaim_v1.json
+# AudioMuse installs its optional server-side plugins separately in the Flask and
+# worker containers. Keep their code/dependencies across pod restarts like Compose does.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: audiomuse-flask-plugins
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+  storageClassName: openebs-hostpath
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: audiomuse-worker-plugins
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+  storageClassName: openebs-hostpath
