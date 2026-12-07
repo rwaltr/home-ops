@@ -139,6 +139,7 @@ Every Case closes with a verdict (televec ADR 0009): succeeded, partial, failed,
 - **Idle pokes:** every 15 minutes, an open Case idle for 1h that waits on nothing gets a check-in: continue, schedule a follow-up, or close. After 2 unanswered check-ins, the host closes it as partial.
 - **Idle Cases:** `case-sweep` closes Cases idle for 7 days. One without a verdict closes as partial.
 - **Grade from the status page:** open a Case at `televec.waltr.tech/case/<id>` and press 👍 Succeeded, 〰️ Partial or 👎 Failed. This works for Cases whose answer never reached Matrix. Grading an open Case closes it.
+- **Follow-up from the status page:** on a Case view, write the reason and pick when: now, 1h, 4h, 24h or 3 days. Televec gets your reason verbatim. "Now" reopens the Case, or steers it if it is running. The answer goes to the Case's Matrix thread or issue, else the Home room. Each pending follow-up has a Cancel button.
 - **Status page:** Cases with a pending follow-up are listed under "Follow-ups" with when each is due.
 
 ## Status page
@@ -150,7 +151,7 @@ Every Case closes with a verdict (televec ADR 0009): succeeded, partial, failed,
 - **Approvals and schedules:** recent break-glass approvals, and the next run of each Schedule.
 - **Memory and skills:** `MEMORY.md`, `USER.md`, the memory change log, and the skill list.
 
-The page serves no scripts. Its only write is the grade buttons on a Case view: a plain form POST that accepts same-origin requests only. It has no login of its own, so access control sits in front of it:
+The page serves no scripts. Its only writes are on a Case view: the grade buttons and the follow-up form. Both are plain form POSTs that accept same-origin requests only. It has no login of its own, so access control sits in front of it:
 
 - `securitypolicy.yaml`: Envoy Gateway signs you in through Kanidm (OIDC).
 - `oauth2client.yaml`: kaniop's client scopes only the Kanidm group `televec_admins`, so nobody else gets a token. The group is in `identity/resources/app/group-televec-admins.yaml`.
