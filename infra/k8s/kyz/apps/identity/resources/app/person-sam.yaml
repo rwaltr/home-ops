@@ -18,7 +18,7 @@ spec:
     # has a primary mail address, and apps key their users on it. The first
     # address listed is the primary one. Nothing sends mail to it.
     mail:
-      - sam@waltr.tech
+      - sam@rwalt.pro
   # A day, rather than Kanidm's short default: this is a link a human has to
   # notice in an event stream, not a machine that acts within the hour.
   credentialsTokenTtl: 86400
