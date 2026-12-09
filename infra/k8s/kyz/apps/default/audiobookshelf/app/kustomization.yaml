@@ -6,4 +6,5 @@ resources:
   - ./helmrelease.yaml
   - ./httproute.yaml
   - ./kopia.yaml
+  - ./oauth2client.yaml
   - ./ocirepository.yaml

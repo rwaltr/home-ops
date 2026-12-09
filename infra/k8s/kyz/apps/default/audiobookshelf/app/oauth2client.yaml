@@ -1,0 +1,36 @@
+---
+# Audiobookshelf's OAuth2 client in Kanidm, managed by the kaniop operator.
+#
+# Audiobookshelf takes its OIDC settings in the admin UI (stored in its database),
+# so the client id and secret are pasted in by hand once. The operator mints them
+# into the `audiobookshelf-kanidm-oauth2-credentials` Secret in this namespace. The
+# agent cannot read it.
+#
+# Redirect URIs per https://www.audiobookshelf.org/guides/oidc_authentication/.
+# The app's `audiobookshelf://oauth` scheme goes in ABS's own "Allowed Mobile
+# Redirect URIs" field, not here: ABS sends mobile logins through
+# `/auth/openid/mobile-redirect`. The `/audiobookshelf/...` subpath variants only
+# apply when ABS is served under a subpath, which it is not.
+#
+# Kanidm signs ID tokens with ES256. Set ABS's "Signing Algorithm" to ES256.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmOAuth2Client
+metadata:
+  name: audiobookshelf
+spec:
+  kanidmRef:
+    name: kanidm
+    namespace: identity
+  displayname: Audiobookshelf
+  origin: https://audiobooks.waltr.tech
+  redirectUrl:
+    - https://audiobooks.waltr.tech/auth/openid/callback
+    - https://audiobooks.waltr.tech/auth/openid/mobile-redirect
+  scopeMap:
+    - group: idm_all_persons
+      scopes:
+        - openid
+        - profile
+        - email
+  disableConsentPrompt: true
+  preferShortUsername: true
