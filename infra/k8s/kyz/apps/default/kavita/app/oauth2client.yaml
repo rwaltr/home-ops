@@ -1,0 +1,32 @@
+# Kavita's OAuth2 client in Kanidm, managed by the kaniop operator.
+#
+# Kavita takes its OIDC settings in the admin UI (stored in its database), so the
+# client id and secret are pasted in by hand once. The operator mints them into the
+# `kavita-kanidm-oauth2-credentials` Secret in this namespace. The agent cannot read it.
+#
+# Redirect URIs per https://wiki.kavitareader.com/guides/admin-settings/open-id-connect/:
+# `/signin-oidc` for login and `/signout-callback-oidc` after logout.
+#
+# Kavita matches existing accounts by email, so the Kanidm primary mail must equal the
+# email on the Kavita account. Kavita also needs the `Login` role on the account.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmOAuth2Client
+metadata:
+  name: kavita
+spec:
+  kanidmRef:
+    name: kanidm
+    namespace: identity
+  displayname: Kavita
+  origin: https://kavita.waltr.tech
+  redirectUrl:
+    - https://kavita.waltr.tech/signin-oidc
+    - https://kavita.waltr.tech/signout-callback-oidc
+  scopeMap:
+    - group: idm_all_persons
+      scopes:
+        - openid
+        - profile
+        - email
+  disableConsentPrompt: true
+  preferShortUsername: true
