@@ -1,10 +1,7 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
-# NOT registered in the parent kustomization (2026-11-14): the site is CGNAT with
-# no port forwards, so slskd's listening port has no inbound route and it would be
-# a permanently half-connected peer. The faults its constitution carried were
-# fixed in place regardless, so a later re-enable is one line and no traps — see
-# docs/books.md.
+# Re-enabled 2026-12-12 at the Owner's request. CGNAT still means no inbound
+# route for the listening port (see docs/books.md); the 1Password item is `Soulseek`.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:

@@ -167,7 +167,11 @@ this house to point it at:
 `slskd/` remains in the tree, unregistered, with its latent faults fixed — see
 below before re-enabling it.
 
-## slskd (Soulseek) — left disabled (CGNAT)
+## slskd (Soulseek) — re-enabled 2026-12-12 (CGNAT caveat remains)
+
+Re-enabled on 2026-12-12 at the Owner's request, reading the 1Password item
+**`Soulseek`** (`username` and `password` fields). The history below explains why
+it was off; the CGNAT limit on inbound peers still applies.
 
 `infra/k8s/kyz/apps/default/slskd/` is in the tree but **not registered** in the
 parent kustomization, and it was decided on 2026-11-14 to leave it that way. It
