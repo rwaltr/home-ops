@@ -73,14 +73,16 @@ spec:
           http:
             port: 5030
     persistence:
-      # slskd app-data (db, sessions, config overrides)
+      # slskd app dir (db, sessions, config overrides). The image's SLSKD_APP_DIR
+      # is /app and its entrypoint exits if /app is missing or not writable by uid
+      # 1000, so the claim mounts there, not at /app-data.
       app-data:
         type: persistentVolumeClaim
         accessMode: ReadWriteOnce
         size: 5Gi
         storageClass: openebs-hostpath
         globalMounts:
-          - path: /app-data
+          - path: /app
       downloads:
         type: hostPath
         hostPath: /var/tank/nas/downloads
