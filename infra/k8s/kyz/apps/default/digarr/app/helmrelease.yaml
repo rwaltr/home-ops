@@ -1,0 +1,96 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+# Digarr's embedded PGlite backend keeps the deployment to one app pod. The
+# chart includes its upstream NetworkPolicy; internal app calls use Envoy.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: digarr
+spec:
+  interval: 1h
+  chart:
+    spec:
+      chart: ./deploy/helm/digarr
+      version: 2.4.0
+      sourceRef:
+        kind: GitRepository
+        name: digarr
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      strategy: rollback
+      retries: 3
+  values:
+    replicaCount: 1
+    # Unreleased build. DIGARR_OIDC_ALLOW_LOCAL (upstream #1296) is on `develop` after
+    # v2.4.0 and in no release yet, so the v2.4.0 image would refuse our internal
+    # Kanidm issuer. This nightly is built from develop 7728c88, which contains it.
+    # Move back to a release tag (v2.5.0 or later) once one carries the flag.
+    image:
+      tag: nightly-7728c88
+      digest: sha256:a010eaff68776e607bfb32e5fa468e321f88f835207beca4c11316a3f81a1517
+    ingress:
+      enabled: false
+      controllerNamespace: network
+    networkPolicy:
+      enabled: true
+      extraEgress:
+        # OIDC and media-server calls use the internal Gateway routes.
+        - to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: network
+          ports:
+            - protocol: TCP
+              port: 443
+            - protocol: TCP
+              port: 10443
+    database:
+      backend: pglite
+      pglite:
+        persistence:
+          enabled: true
+          size: 2Gi
+          storageClass: openebs-hostpath
+          accessMode: ReadWriteOnce
+    postgresql:
+      enabled: false
+    backups:
+      persistence:
+        enabled: true
+        size: 5Gi
+        storageClass: openebs-hostpath
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+        ephemeral-storage: 256Mi
+      limits:
+        cpu: 1000m
+        memory: 1Gi
+        ephemeral-storage: 1Gi
+    extraEnv:
+      - name: ALLOWED_ORIGIN
+        value: https://digarr.waltr.tech
+      # idm.waltr.tech resolves to the internal Gateway (split DNS). Without this Digarr
+      # refuses any issuer on a private address.
+      - name: DIGARR_OIDC_ALLOW_LOCAL
+        value: "true"
+      - name: OIDC_ISSUER_URL
+        value: https://idm.waltr.tech/oauth2/openid/digarr
+      - name: OIDC_CLIENT_ID
+        valueFrom:
+          secretKeyRef:
+            name: digarr-kanidm-oauth2-credentials
+            key: OIDC_CLIENT_ID
+      - name: OIDC_CLIENT_SECRET
+        valueFrom:
+          secretKeyRef:
+            name: digarr-kanidm-oauth2-credentials
+            key: OIDC_CLIENT_SECRET
+    extraEnvFrom:
+      - secretRef:
+          name: digarr-secrets

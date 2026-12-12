@@ -1,0 +1,23 @@
+---
+# Digarr's encryption key and first-admin password, generated in the cluster.
+#
+# The encryption key seals provider credentials stored in Digarr's database, so
+# losing this Secret makes those unreadable (they would need re-entering). The
+# initial password only seeds the first admin on an empty database, and Digarr
+# ignores it afterwards, so it is safe to regenerate. Sign-in is Kanidm.
+#
+# Hex: Digarr documents `openssl rand -hex 32` for the key, which is 64 hex
+# characters, and `length` counts the raw password before encoding.
+apiVersion: generators.external-secrets.io/v1alpha1
+kind: Password
+metadata:
+  name: digarr
+spec:
+  length: 32
+  digits: 12
+  symbols: 0
+  encoding: hex
+  allowRepeat: true
+  secretKeys:
+    - DIGARR_ENCRYPTION_KEY
+    - DIGARR_INITIAL_PASSWORD

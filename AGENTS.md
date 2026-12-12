@@ -97,6 +97,7 @@ Ping a skill explicitly with `/skill:verify-change` if the model doesn't auto-lo
 - `docs/kept.md` — Kept deployment, Kanidm sign-in, CNPG, and the HomeBox retirement notes
 - `docs/rustfs.md` — the shared RustFS S3 backend for application data: how a consumer gets a bucket and keypair, and why it is not the backup RustFS
 - `docs/floccus.md` — Floccus browser sync, the first consumer of that RustFS
+- `docs/digarr.md` — Digarr music discovery, Kanidm sign-in, and internal media connections
 - `docs/homepage.md` — Homepage service dashboard
 - `docs/kanidm.md` — Kanidm identity provider (kaniop, SQLite) and the OAuth
   requirement that put it on the list
