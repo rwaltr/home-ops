@@ -18,3 +18,10 @@ spec:
         enabled: true
       prometheusRules:
         enabled: true
+        # 2026-12-13: the stock rule (p99 > 2s over 5m) flaps. Reconciles run at
+        # 0.03-0.35/s, so a few slow Kanidm API calls (1-5s) swing a 5m p99 while the
+        # mean stays 0.2-0.5s. Judge a 30m window and wait 15m.
+        overrides:
+          KaniopReconcileDurationHigh:
+            expr: histogram_quantile(0.99, sum by (controller, le) (rate(kaniop_reconcile_duration_seconds_bucket[30m]))) > 2
+            for: 15m
