@@ -2,7 +2,7 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
 # Navidrome — music server (Subsonic/OpenSubsonic API) over the existing tank
 # music library at /var/tank/nas/library/music, the same host path jellyfin and
-# the disabled music-assistant mount. Published deliberately: the route carries
+# the music-assistant mount. Published deliberately: the route carries
 # BOTH `envoy-internal` (on-LAN, k8s-gateway DNS) and `envoy-external` (public
 # via the cloudflare tunnel). Removing the second parentRef is the whole
 # unpublish step — see docs/navidrome.md.

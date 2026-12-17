@@ -48,16 +48,17 @@ on the dashboard without someone deciding it should, and the review happens in
 the same commit as the service.
 
 **Currently annotated:** everything user-facing, grouped by what the thing is
-rather than where it runs — Media (Jellyfin, Navidrome, Seerr), Media Ops (Radarr,
+rather than where it runs — Media (Jellyfin, Navidrome, Music Assistant, Seerr), Media Ops (Radarr,
 Sonarr, Prowlarr, Bazarr, SABnzbd, Unmanic, slskd), Smart Home (Home Assistant,
 Zigbee2MQTT, Z-Wave JS UI, ESPHome, go2rtc), Household (Radicale), Photos (Immich), Reading (FreshRSS), AI (agentgateway, Hermes), Comms
 (Sable), Monitoring (Grafana, Prometheus, Alertmanager), Tools
 (degoog).
 
-Three of those are annotated in git but **inert**, because their apps are
-commented out of `apps/default/kustomization.yaml` and so have no HTTPRoute to be
-discovered: `slskd`, `go2rtc`, and `music-assistant` (off since 2026-10-11). They
-appear the moment those `ks.yaml` lines are uncommented. Three others are
+One of those is annotated in git but **inert**, because its app is commented
+out of `apps/default/kustomization.yaml` and so has no HTTPRoute to be
+discovered: `go2rtc`. It appears the moment that `ks.yaml` line is uncommented —
+`slskd` and `music-assistant` (both off in 2026-10, back since 2026-12) came back
+that way. Three others are
 deliberately **not** annotated and should not be: `tesla.waltr.tech` (a static
 `.well-known` key file for Tesla's Fleet verifier), `flux-receiver.waltr.tech`
 (a webhook POST endpoint) and `konflate`. Homepage does not list itself.
@@ -96,9 +97,8 @@ perfectly fine in git and only show up here:
 
 - **An app that is disabled.** Annotating a route in git accomplishes nothing if
   the app is commented out of the parent `kustomization.yaml`; there is no
-  HTTPRoute in the cluster to discover. `slskd`, `go2rtc` and `music-assistant`
-  are in exactly this state, so their groups will look thinner than the git diff
-  suggests.
+  HTTPRoute in the cluster to discover. `go2rtc` is in exactly this state, so its
+  group will look thinner than the git diff suggests.
 
 ## The RBAC prerequisite upstream does not mention
 
