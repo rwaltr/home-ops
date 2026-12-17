@@ -6,7 +6,7 @@ AudioMuse-AI analyzes the sound of the music library, then builds similar-song, 
 
 `infra/k8s/kyz/apps/default/audiomuse/` deploys the official Helm chart with the pinned CPU image `v3.7.5`, one Flask frontend, one RQ worker and Redis. PostgreSQL runs as a per-app CloudNativePG cluster. The setup wizard and server credentials live in its database, backed up through CNPG Barman Cloud to RustFS.
 
-The web UI is internal-only at `https://audiomuse.waltr.tech`. Do not add the external Gateway parent without a separate exposure decision. The Navidrome plugin calls the in-cluster service at `http://audiomuse-flask-service.default.svc.cluster.local:8000`.
+The web UI is internal-only at `https://audiomuse.waltr.tech`. Do not add the external Gateway parent without a separate exposure decision. The Navidrome plugin and Music Assistant's AudioMuse-AI provider call the in-cluster service at `http://audiomuse-flask-service.default.svc.cluster.local:8000`. The NetworkPolicy allows both pods on port 8000.
 
 The upstream image runs as root. The HelmRelease drops Linux capabilities and disables privilege escalation. Its root filesystem stays writable because the app and plugin installer write under `/app`.
 
