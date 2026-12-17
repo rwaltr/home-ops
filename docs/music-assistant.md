@@ -65,10 +65,18 @@ and re-enable therefore starts empty. It has been in that state since the
 ## AudioMuse-AI provider
 
 2.11.0 ships an **AudioMuse-AI** provider, so MA can consume our analysis
-without a separate bridge. Point it at the in-cluster service
-`http://audiomuse-flask-service.default.svc.cluster.local:8000`, the same URL
-the Navidrome plugin uses. See `docs/audiomuse.md`. This replaces nothing: the
-Navidrome plugin stays as-is.
+without a separate bridge. The AudioMuse NetworkPolicy allows the
+music-assistant pod on port 8000 for this.
+
+Settings → Providers → Add provider → AudioMuse-AI:
+
+1. Server URL: `http://audiomuse-flask-service.default.svc.cluster.local:8000`.
+2. API token: the one AudioMuse's setup wizard generated. Read it from the
+   AudioMuse UI, do not copy it into git.
+3. Media provider: Navidrome, so track ids map onto the filesystem provider.
+
+This replaces nothing: the Navidrome plugin stays as-is. See
+`docs/audiomuse.md`.
 
 ## History
 

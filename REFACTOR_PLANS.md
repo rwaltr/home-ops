@@ -2566,10 +2566,14 @@ history.
   `.storage` points at `http://music-assistant.default.svc.cluster.local:8095`.
   It was supposed to be deleted in 2026-10 and may still be there half-broken;
   re-add or repair it in the UI, git cannot reach it.
-- **Not verified yet:** whether mDNS/SSDP discovery on the `clients` macvlan
-  still finds the speakers after a year of router and VLAN changes. The IP
-  (`10.20.0.13`) and MAC (`a6:30:00:10:20:0d`) are below the DHCP pool and
-  unused in the repo, so the address itself is free.
+- **Discovery on the `clients` macvlan works.** First boot logged the Chromecast
+  and AirPlay/Sendspin bridges finding `Master Bedroom` and the LG webOS TV, so
+  the L2 path survived a year of router and VLAN changes. The IP (`10.20.0.13`)
+  and MAC (`a6:30:00:10:20:0d`) were free below the DHCP pool.
+- **AudioMuse-AI is reachable from MA.** The provider needs the AudioMuse API
+  token, which lives in AudioMuse's database and is read in its UI, not in git.
+  `audiomuse` NetworkPolicy gained an ingress rule for the music-assistant pod
+  on port 8000 — without it the provider call times out.
 
 ## Open questions
 
