@@ -134,14 +134,13 @@ This replaces nothing: the Navidrome plugin stays as-is. See
 
 ## History
 
-- Parked 2026-12-17 with `replicas: 0` until there are Sendspin speakers to play
-  to. Pod off, config kept.
-
 - Deployed, then disabled 2026-10-11 in `apps/default/kustomization.yaml`
   because it was never adopted. The app directory stayed in-tree, so the revert
   was one comment.
 - Re-enabled 2026-12-17 with the image bumped to 2.11.0. See `REFACTOR_PLANS.md`
   for both entries.
+- Parked 2026-12-17 (later) with `replicas: 0` until there are Sendspin speakers
+  to play to. Pod off, config kept.
 - Nightly snapshots go to the kopia repo on RustFS. A restore of the
   `music-assistant` PVC brings the providers and tokens back if a snapshot
   exists.
