@@ -34,6 +34,21 @@ spec:
         strategy: Recreate
         annotations:
           reloader.stakater.com/auto: "true"
+        initContainers:
+          # LIBRARY_FOLDER points at /music/aurral before the UI ever saves a
+          # library setting; without the directory the file watcher logs ENOENT
+          # and keeps retrying.
+          prepare-library:
+            image:
+              repository: busybox
+              tag: stable@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662
+            command: ["sh", "-ec"]
+            args:
+              - mkdir -p /music/aurral
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
         containers:
           app:
             image:
@@ -43,7 +58,7 @@ spec:
               AURRAL_DATA_DIR: /config
               HOME: /tmp
               TZ: America/Chicago
-              # First Library folder; the app creates it if missing.
+              # First Library folder (also the managed download root).
               LIBRARY_FOLDER: /music/aurral
               FILE_BROWSE_ROOTS: /music,/downloads
               TRUST_PROXY: "true"

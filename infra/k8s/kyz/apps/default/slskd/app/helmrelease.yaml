@@ -17,9 +17,11 @@ spec:
           reloader.stakater.com/auto: "true"
         initContainers:
           # slskd only creates its default directories. The custom download
-          # paths must exist and be writable by uid 1000. The /app PVC also
-          # carries a hand-written slskd.yml from the Digarr trial, and YAML
-          # overrides env vars in slskd — drop it so git stays authoritative.
+          # paths must exist and be writable by uid 1000. slskd merges YAML
+          # above env vars, so drop any slskd.yml on the PVC (the hand-written
+          # one from the Digarr trial, or a later UI save) to keep git-managed
+          # env authoritative. slskd rewrites an all-commented sample on boot;
+          # it carries no values.
           prepare-dirs:
             image:
               repository: busybox
