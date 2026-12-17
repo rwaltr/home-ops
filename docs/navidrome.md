@@ -26,18 +26,19 @@ artwork.
 `infra/k8s/kyz/apps/default/navidrome/` — `ks.yaml` plus `app/` (HelmRelease,
 OCIRepository, kustomization). Registered in `apps/default/kustomization.yaml`.
 
-| Piece    | Value                                                            |
-| -------- | ---------------------------------------------------------------- |
-| Image    | `docker.io/navidrome/navidrome:0.64.2` (index digest pinned)     |
-| Chart    | shared `app-template` `5.2.1` (no Navidrome-specific chart)      |
-| Port     | 4533 (`/ping` = chi heartbeat, used by all three probes)         |
-| Config   | env only — no `navidrome.toml` is rendered or created            |
-| Music    | `hostPath` `/var/tank/nas/library/music` → `/music` (ro)         |
-| State    | PVC `navidrome-data` (10Gi, openebs-hostpath) → `/data`          |
-| Temp     | emptyDir → `/tmp` (ffmpeg + scanner scratch)                     |
-| Root FS  | read-only, runs as `1000:1000`, `ND_ENFORCENONROOTUSER=true`     |
-| Backup   | kopiur component, `H 1 * * *`                                    |
-| Exposure | `envoy-internal` + `envoy-external` — **published** (2026-10-24) |
+| Piece    | Value                                                                                 |
+| -------- | ------------------------------------------------------------------------------------- |
+| Image    | `docker.io/navidrome/navidrome:0.64.2` (index digest pinned)                          |
+| Chart    | shared `app-template` `5.2.1` (no Navidrome-specific chart)                           |
+| Port     | 4533 (`/ping` = chi heartbeat, used by all three probes)                              |
+| Config   | env only — no `navidrome.toml` is rendered or created                                 |
+| Music    | `hostPath` `/var/tank/nas/library/music` → `/music` (ro)                              |
+| Aurral   | `hostPath` `/var/tank/nas/library/aurral` → `/aurral` (ro, second folder added in UI) |
+| State    | PVC `navidrome-data` (10Gi, openebs-hostpath) → `/data`                               |
+| Temp     | emptyDir → `/tmp` (ffmpeg + scanner scratch)                                          |
+| Root FS  | read-only, runs as `1000:1000`, `ND_ENFORCENONROOTUSER=true`                          |
+| Backup   | kopiur component, `H 1 * * *`                                                         |
+| Exposure | `envoy-internal` + `envoy-external` — **published** (2026-10-24)                      |
 
 Config being env-only is deliberate: the app keeps its mutable state —
 including the JWT secrets it generates on first run — in the SQLite DB under

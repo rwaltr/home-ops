@@ -3,14 +3,21 @@
 # Aurral — music discovery, playlist flows, and downloads. Replaced Digarr on
 # 2026-12-17; Lidarr + Soularr remain the fallback if it disappoints.
 #
-# Layout mirrors Navidrome's: the music dataset is mounted at /music in both
-# containers, so Aurral's Library folder /music/aurral is visible to Navidrome
-# and playlist files carry paths both servers resolve. slskd's completed files
-# live under /downloads/slskd/complete, which is mounted at the same
-# /downloads/slskd path slskd reports — no remote path mapping is needed.
-# Usenet is not touched: SABnzbd stages on the media dataset at
-# /media/downloads/{incomplete,complete}, and the legacy
-# /downloads/{complete,incomplete} directories stay out of slskd's way.
+# Two separate music mounts, because Aurral rejects a read-only folder that
+# contains or sits inside its Library folder (assertNoFolderOverlap in
+# backend/services/libraryFiles/readOnlyFolders.ts):
+#
+#   /music    read-only  tank/nas/library/music   existing collection
+#   /aurral   read-write tank/nas/library/aurral  managed Library folder
+#
+# Navidrome mounts the same two host datasets at the same container paths, so
+# read-only track paths (/music/...) and relative paths in Aurral's M3U files
+# both resolve there. slskd's completed files live under
+# /downloads/slskd/complete, mounted at the same /downloads/slskd path slskd
+# reports — no remote path mapping is needed. Usenet is not touched: SABnzbd
+# stages on the media dataset at /media/downloads/{incomplete,complete}, and
+# the legacy /downloads/{complete,incomplete} directories stay out of slskd's
+# way.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -34,21 +41,6 @@ spec:
         strategy: Recreate
         annotations:
           reloader.stakater.com/auto: "true"
-        initContainers:
-          # LIBRARY_FOLDER points at /music/aurral before the UI ever saves a
-          # library setting; without the directory the file watcher logs ENOENT
-          # and keeps retrying.
-          prepare-library:
-            image:
-              repository: busybox
-              tag: stable@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662
-            command: ["sh", "-ec"]
-            args:
-              - mkdir -p /music/aurral
-            securityContext:
-              allowPrivilegeEscalation: false
-              readOnlyRootFilesystem: true
-              capabilities: { drop: ["ALL"] }
         containers:
           app:
             image:
@@ -58,9 +50,10 @@ spec:
               AURRAL_DATA_DIR: /config
               HOME: /tmp
               TZ: America/Chicago
-              # First Library folder (also the managed download root).
-              LIBRARY_FOLDER: /music/aurral
-              FILE_BROWSE_ROOTS: /music,/downloads
+              # Managed Library folder (also the download root), outside the
+              # read-only existing collection at /music.
+              LIBRARY_FOLDER: /aurral
+              FILE_BROWSE_ROOTS: /music,/aurral,/downloads
               TRUST_PROXY: "true"
             probes:
               liveness: &probes
@@ -123,15 +116,23 @@ spec:
         forceRename: aurral
         globalMounts:
           - path: /config
-      # Read-write: Aurral manages the library at /music/aurral. Navidrome reads
-      # the same host dataset at the same container path.
+      # Existing collection: added in Aurral as a read-only folder. Read-only
+      # because Aurral must never rename or delete the hand-curated files.
       music:
         type: hostPath
         hostPath: /var/tank/nas/library/music
         globalMounts:
           - path: /music
+            readOnly: true
+      # Managed Library folder: new downloads, quality upgrades, _flows, and
+      # _playlists. A sibling dataset, not a subdirectory of /music.
+      library:
+        type: hostPath
+        hostPath: /var/tank/nas/library/aurral
+        globalMounts:
+          - path: /aurral
       # slskd's completed transfers land at /downloads/slskd/complete. Aurral
-      # moves the files it imports into /music/aurral and removes the rest.
+      # moves the files it imports into /aurral and removes the rest.
       downloads:
         type: hostPath
         hostPath: /var/tank/nas/downloads
