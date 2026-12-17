@@ -2574,6 +2574,14 @@ history.
   token, which lives in AudioMuse's database and is read in its UI, not in git.
   `audiomuse` NetworkPolicy gained an ingress rule for the music-assistant pod
   on port 8000 — without it the provider call times out.
+- **Stream server IP had to be pinned to the macvlan address.** On `auto` MA
+  advertised its Cilium pod IP (`10.244.0.204`) on port 8097, and the RB5009 has
+  no route for `10.244.0.0/16` — packets left the WAN default route, so the TV
+  stayed on a loading spinner and MA logged `media playback error`. Set
+  Settings → System → Network → Published IP address to `10.20.0.13`; the log
+  now reads `Started streamserver on 10.20.0.13:8097`. The value sits in
+  `/data/settings.json` on the PVC, not in git, so a PVC rebuild needs it
+  again — it is now step 2 of the first-run list in `docs/music-assistant.md`.
 
 ## Open questions
 

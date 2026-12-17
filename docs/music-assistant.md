@@ -40,6 +40,26 @@ same app class as `home-assistant`. The IP sits below the router DHCP pool
 Providers that open their own listener ports (Snapcast 1704/1705, AirPlay) bind
 on the macvlan address directly, so no Service entry is needed for them.
 
+## Published IP address (app config, not in git)
+
+MA's stream server tells each player which address to fetch audio from, on
+port 8097. Left on `auto` it picks the Cilium pod IP (for example
+`10.244.0.204`). The router has no route for `10.244.0.0/16`, so the packet goes
+out the WAN default route and dies. Players log `media playback error` and the
+TV sits on a loading spinner.
+
+Set **Settings → System → Network → Published IP address** to `10.20.0.13`, the
+macvlan address. Players on the clients VLAN reach that one directly. The value
+lives in `/data/settings.json` on the PVC, so it is not in git and must be set
+again after a PVC rebuild.
+
+Check it in the pod log after a restart:
+
+```bash
+kubectl logs -n default deploy/music-assistant | grep 'Started streamserver'
+# correct: Started streamserver on 10.20.0.13:8097
+```
+
 ## Exposure
 
 Internal only. A route attached to `envoy-internal` alone is reachable through
@@ -54,11 +74,13 @@ and re-enable therefore starts empty. It has been in that state since the
 2026-12-17 redeploy.
 
 1. Open `http://music-assistant.waltr.tech` from a LAN client.
-2. Add the **Filesystem** provider and point it at `/media/music`.
-3. Add the streaming providers and re-authorize them. Their tokens lived on the
+2. Set **Settings → System → Network → Published IP address** to `10.20.0.13`.
+   Without it players get an unroutable pod IP. See the section above.
+3. Add the **Filesystem** provider and point it at `/media/music`.
+4. Add the streaming providers and re-authorize them. Their tokens lived on the
    pruned PVC.
-4. Add the player providers if mDNS discovery does not pick the speakers up.
-5. In Home Assistant, add the `Music Assistant` integration with server URL
+5. Add the player providers if mDNS discovery does not pick the speakers up.
+6. In Home Assistant, add the `Music Assistant` integration with server URL
    `http://music-assistant.default.svc.cluster.local:8095`. This is runtime
    state in HA's `.storage`, not in git.
 
