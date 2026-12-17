@@ -62,6 +62,14 @@ and re-enable therefore starts empty. It has been in that state since the
    `http://music-assistant.default.svc.cluster.local:8095`. This is runtime
    state in HA's `.storage`, not in git.
 
+## AudioMuse-AI provider
+
+2.11.0 ships an **AudioMuse-AI** provider, so MA can consume our analysis
+without a separate bridge. Point it at the in-cluster service
+`http://audiomuse-flask-service.default.svc.cluster.local:8000`, the same URL
+the Navidrome plugin uses. See `docs/audiomuse.md`. This replaces nothing: the
+Navidrome plugin stays as-is.
+
 ## History
 
 - Deployed, then disabled 2026-10-11 in `apps/default/kustomization.yaml`
