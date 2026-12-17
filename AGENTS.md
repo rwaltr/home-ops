@@ -91,6 +91,7 @@ Ping a skill explicitly with `/skill:verify-change` if the model doesn't auto-lo
 - `docs/mosquitto.md` — MQTT broker + HA discovery
 - `docs/calendar.md` — Radicale + CalDAV / Remind feed
 - `docs/freshrss.md` — FreshRSS
+- `docs/music-assistant.md` — Music Assistant server: player bridges over macvlan, library mount, first-run steps
 - `docs/navidrome.md` — Navidrome (Subsonic/OpenSubsonic), with the AudioMuse-AI plugin
 - `docs/audiomuse.md` — AudioMuse-AI deployment, Navidrome setup and the first analysis
 - `docs/books.md` — Kavita + Audiobookshelf over the tank `books` dataset, why acquisition is still unsolved, and the disabled slskd (Soulseek)

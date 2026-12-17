@@ -2548,6 +2548,29 @@ history.
 `homebox-companion`) and the kopia repository data on `tank/backup/k8s`. The
 `homebox-data` PVC is owned by the HelmRelease, so prune most likely deletes it.
 
+### 2026-12-17 — Music Assistant redeployed (music-assistant.waltr.tech, internal)
+
+- Re-enabled the app that went off on 2026-10-11 and was never adopted. The
+  revert was the one line in `apps/default/kustomization.yaml` that the disable
+  entry predicted; no manifest changed shape. Image bumped in the same commit
+  from 2.10.8 (`661e88b`) to the current stable 2.11.0 (`2cb55de`), since the
+  disabled app stops getting renovate PRs that stick.
+- **The config PVC is gone, so this is a first run, not a restore.** Prune took
+  the 5 Gi `music-assistant` PVC with the HelmRelease in 2026-10. Providers,
+  streaming tokens and the library index all have to be entered again — the
+  order is in `docs/music-assistant.md`. The nightly kopiur snapshot is the
+  recovery path if an older snapshot is preferred over a rebuild.
+- **Route stays `envoy-internal`.** MA's own UI has no authentication, so
+  publishing it would expose the setup page. Same call as 2026-10.
+- **HA side is still out-of-band.** The `music_assistant` integration in HA's
+  `.storage` points at `http://music-assistant.default.svc.cluster.local:8095`.
+  It was supposed to be deleted in 2026-10 and may still be there half-broken;
+  re-add or repair it in the UI, git cannot reach it.
+- **Not verified yet:** whether mDNS/SSDP discovery on the `clients` macvlan
+  still finds the speakers after a year of router and VLAN changes. The IP
+  (`10.20.0.13`) and MAC (`a6:30:00:10:20:0d`) are below the DHCP pool and
+  unused in the repo, so the address itself is free.
+
 ## Open questions
 
 - [ ] Controlled reboot mechanism for OS updates: kured vs manual?

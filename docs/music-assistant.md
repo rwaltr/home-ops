@@ -1,0 +1,86 @@
+# Music Assistant (player bridges + library hub)
+
+Music Assistant server is the backend for HA's `music_assistant` integration.
+It indexes the tank music library and bridges it to speakers: Chromecast, Sonos,
+AirPlay and DLNA players are discovered on the media VLAN.
+
+```
+HA integration ──→ http://music-assistant.default.svc.cluster.local:8095
+Browser (LAN)  ──→ https://music-assistant.waltr.tech → envoy-internal → music-assistant:8095
+Players (mDNS/SSDP) ──→ macvlan `clients` 10.20.0.13 (multus, no Service)
+/var/tank/nas/library/music ──(hostPath)──→ /media/music
+music-assistant PVC (5Gi, openebs-hostpath) ──→ /data
+```
+
+## Manifests
+
+`infra/k8s/kyz/apps/default/music-assistant/` — `ks.yaml` plus `app/`
+(HelmRelease, OCIRepository). Registered in `apps/default/kustomization.yaml`.
+
+| Piece    | Value                                                                 |
+| -------- | --------------------------------------------------------------------- |
+| Image    | `ghcr.io/music-assistant/server:stable` (digest pinned, 2.11.0)       |
+| Chart    | shared `app-template` `5.2.1` (MA ships no Helm chart)                |
+| Port     | 8095 (readiness and liveness probe `/`)                               |
+| Network  | multus macvlan `clients`, `10.20.0.13/24`, MAC `a6:30:00:10:20:0d`    |
+| Config   | PVC `music-assistant` (5Gi) → `/data` (entrypoint `--data-dir /data`) |
+| Music    | `hostPath` `/var/tank/nas/library/music` → `/media/music`             |
+| Cache    | emptyDir → `/data/.cache` (kept out of kopia)                         |
+| Backup   | kopiur component, `H 2 * * *`                                         |
+| Exposure | `envoy-internal` only — not published                                 |
+
+## Why the macvlan attachment
+
+Player providers (Chromecast, Sonos, AirPlay, DLNA) rely on mDNS/SSDP, which is
+L2-only. A routed ClusterIP or VIP hop would hide every speaker. This is the
+same app class as `home-assistant`. The IP sits below the router DHCP pool
+(`.100+`) and the MAC follows the `a6:30:00:10:<vlan>:<n>` scheme
+(home-assistant `.0a`, matter-server `.0b`, esphome `.0c`, music-assistant `.0d`).
+
+Providers that open their own listener ports (Snapcast 1704/1705, AirPlay) bind
+on the macvlan address directly, so no Service entry is needed for them.
+
+## Exposure
+
+Internal only. A route attached to `envoy-internal` alone is reachable through
+k8s-gateway DNS on the LAN. MA serves its own UI without authentication, so
+adding `envoy-external` would put the setup page on the open internet. Do not
+add the second parent without an auth proxy in front.
+
+## First run (fresh PVC)
+
+The config PVC is Helm-owned, so pruning the Kustomization deletes it. A disable
+and re-enable therefore starts empty. It has been in that state since the
+2026-12-17 redeploy.
+
+1. Open `http://music-assistant.waltr.tech` from a LAN client.
+2. Add the **Filesystem** provider and point it at `/media/music`.
+3. Add the streaming providers and re-authorize them. Their tokens lived on the
+   pruned PVC.
+4. Add the player providers if mDNS discovery does not pick the speakers up.
+5. In Home Assistant, add the `Music Assistant` integration with server URL
+   `http://music-assistant.default.svc.cluster.local:8095`. This is runtime
+   state in HA's `.storage`, not in git.
+
+## History
+
+- Deployed, then disabled 2026-10-11 in `apps/default/kustomization.yaml`
+  because it was never adopted. The app directory stayed in-tree, so the revert
+  was one comment.
+- Re-enabled 2026-12-17 with the image bumped to 2.11.0. See `REFACTOR_PLANS.md`
+  for both entries.
+- Nightly snapshots go to the kopia repo on RustFS. A restore of the
+  `music-assistant` PVC brings the providers and tokens back if a snapshot
+  exists.
+
+## Checks after a redeploy
+
+```bash
+kubectl get hr,ocirepository,pvc,httproute -n default | grep music-assistant
+kubectl get kustomization -n flux-system music-assistant
+kubectl get pod -n default -l app.kubernetes.io/name=music-assistant -o \
+  jsonpath='{.items[0].metadata.annotations.k8s\.v1\.cni\.cncf\.io/network-status}'
+```
+
+The gatus endpoint and the Homepage entry are discovered from the HTTPRoute, so
+they appear on their own.
