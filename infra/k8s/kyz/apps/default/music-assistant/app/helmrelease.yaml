@@ -28,6 +28,11 @@ spec:
     fullnameOverride: music-assistant
     controllers:
       music-assistant:
+        # Parked 2026-12-17 (rwaltr): the pod stays off until there are
+        # Sendspin speakers to play to. replicas: 0 stops the pod and keeps
+        # the PVC, providers, publish IP and kopiur snapshots. Do NOT use the
+        # kustomization.yaml comment-out for this — pruning takes the PVC.
+        replicas: 0
         strategy: Recreate
         annotations:
           reloader.stakater.com/auto: "true"

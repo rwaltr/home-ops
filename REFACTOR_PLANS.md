@@ -2589,6 +2589,18 @@ history.
   boot (two TVs, Master Bedroom, Public space) is a Cast or AirPlay bridge on
   the same native path. Recorded in `docs/music-assistant.md` under Rough edges.
 
+### 2026-12-17 (later) — Music Assistant parked, pod off, config kept
+
+- rwaltr: Chromecast is clunky and cannot be driven for TV volume, so playing
+  with MA waits for Sendspin speakers. Disabled with `replicas: 0` on the
+  HelmRelease controller — **not** by commenting `apps/default/kustomization.yaml`
+  again, which prunes the app and takes the PVC with it.
+- What survives: the 5 Gi `music-assistant` PVC (providers, AudioMuse token,
+  `publish_ip: 10.20.0.13`), the HTTPRoute and the nightly kopiur snapshot. What
+  stops: the pod, the stream server on `10.20.0.13:8097`, player discovery.
+- Waking it up is the one value back to `1`. The HTTPRoute stays annotated for
+  Homepage, so the dashboard tile is still there and will fail until then.
+
 ## Open questions
 
 - [ ] Controlled reboot mechanism for OS updates: kured vs manual?
