@@ -113,6 +113,20 @@ yet. Check the artist list for duplicates after the scan.
 This replaces nothing: the Navidrome plugin stays as-is. See
 `docs/audiomuse.md`.
 
+## Rough edges (first day, 2026-12-17)
+
+- **Chromecast playback is clunky.** The Living Room TV is a Google TV Streamer
+  and MA drives it out of the Cast receiver, with the native protocol selected
+  as the active output. It plays (once the publish IP is fixed), but the control
+  feels slow and **MA cannot set the TV volume directly**. That is a Cast-side
+  limit, not a network fault: discovery, cast and the audio fetch all work.
+- **Sendspin speakers would be the better endpoint.** A native Sendspin speaker
+  exposes volume, mute and group sync at the protocol level, so the volume
+  slider and the sync group would behave. Every player found on the first boot
+  (both TVs, Master Bedroom, Public space) is a Cast or AirPlay bridge, and all
+  of them land on the same native-protocol path. Treat a Sendspin speaker as
+  the next hardware step rather than adding more Cast endpoints.
+
 ## History
 
 - Deployed, then disabled 2026-10-11 in `apps/default/kustomization.yaml`
