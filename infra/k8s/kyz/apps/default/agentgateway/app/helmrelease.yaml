@@ -178,12 +178,11 @@ spec:
                 allowedModels:
                   - deepseek-v4.1-flash
                   - qwen3.8-omni-flash
+              # Pebble can use every client-visible LLM model, including subscription-backed models.
               - key: ${PEBBLE_INDEX_API_KEY}
                 metadata:
                   name: pebble-index
                   client: pebble-index
-                allowedModels:
-                  - deepseek-v4.1-flash
               # The operator's own agent client. Claude only: everything else it
               # reaches directly, and the subscription is the one credential it
               # cannot hold itself.
