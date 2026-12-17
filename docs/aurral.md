@@ -18,13 +18,14 @@ layout and API key already suit that move.
 
 ## Mounts
 
-| Container path | Host path                            | Mode | Why                                                              |
-| -------------- | ------------------------------------ | ---- | ---------------------------------------------------------------- |
-| `/config`      | PVC `aurral` (2Gi, openebs-hostpath) | rw   | SQLite DB, users, jobs, yt-dlp updates                           |
-| `/music`       | `/var/tank/nas/library/music`        | ro   | Existing collection; add as a read-only folder in Aurral         |
-| `/aurral`      | `/var/tank/nas/library/aurral`       | rw   | Aurral's managed Library folder; Navidrome mounts this same path |
-| `/downloads`   | `/var/tank/nas/downloads`            | rw   | Reads slskd's completed files at `/downloads/slskd/complete`     |
-| `/tmp`         | emptyDir                             | rw   | `HOME=/tmp`; scratch space                                       |
+| Container path  | Host path                            | Mode | Why                                                            |
+| --------------- | ------------------------------------ | ---- | -------------------------------------------------------------- |
+| `/config`       | PVC `aurral` (2Gi, openebs-hostpath) | rw   | SQLite DB, users, jobs, yt-dlp updates                         |
+| `/music`        | `/var/tank/nas/library/music`        | ro   | Existing collection; add as a read-only folder in Aurral       |
+| `/aurral`       | `/var/tank/nas/library/music/aurral` | rw   | Aurral's managed Library folder                                |
+| `/music/aurral` | emptyDir                             | rw   | Masks the managed subdir from Aurral's read-only `/music` scan |
+| `/downloads`    | `/var/tank/nas/downloads`            | rw   | Reads slskd's completed files at `/downloads/slskd/complete`   |
+| `/tmp`          | emptyDir                             | rw   | `HOME=/tmp`; scratch space                                     |
 
 **The existing collection and the Library folder must be separate.** Aurral
 rejects a read-only folder that contains, or sits inside, its Library folder
@@ -34,19 +35,24 @@ does not contain it.` Keeping `/music` read-only and `/aurral` as the Library
 folder avoids the overlap and keeps the hand-curated collection off Aurral's
 rename, upgrade, and delete paths.
 
-The `tank/nas/library/aurral` dataset is a host operation, like the other
-library datasets:
+The managed folder lives at `/var/tank/nas/library/music/aurral`, inside the
+existing `music` dataset:
 
 ```bash
-zfs create tank/nas/library/aurral
-chown 1000:100 /var/tank/nas/library/aurral
+mkdir -p /var/tank/nas/library/music/aurral
+chown 1000:100 /var/tank/nas/library/music/aurral
 ```
 
-Navidrome mounts `/var/tank/nas/library/aurral` at `/aurral` too (read-only).
-Its Settings → Music folders needs `/aurral` added once. Read-only track paths
-(`/music/...`) match in both containers, and tracks in Aurral's Library folder
-use relative M3U paths, so `_playlists` import into Navidrome without path
-rewrites.
+Because it sits under the host music dataset, **every other app sees new music
+automatically**: Navidrome `/music`, Jellyfin `/media/music`, and slskd
+`/media/music` all mount the same dataset. slskd shares new tracks too. No
+second Navidrome folder or extra mount is needed. Read-only track paths
+(`/music/...`) match in Navidrome, and tracks in Aurral's Library folder use
+relative M3U paths, so `_playlists` import without path rewrites.
+
+The emptyDir masks `/music/aurral` inside Aurral only. Without it, the
+read-only `/music` scan would see the managed downloads a second time as
+read-only files.
 
 ## Downloads do not collide with usenet
 
@@ -58,7 +64,8 @@ rewrites.
   longer uses `/downloads/incomplete`, the old `complete` tree, or the music
   library as a download target.
 - **Aurral**: moves accepted files out of `/downloads/slskd/complete` into
-  `/aurral`, then removes what it did not import.
+  `/aurral` (host `/var/tank/nas/library/music/aurral`), then removes what it
+  did not import.
 - The old `/app/slskd.yml` was removed by an initContainer. slskd merges YAML
   above env vars, so the Git-managed env config is authoritative now.
 
@@ -70,20 +77,18 @@ rewrites.
    **Settings → Library → Read-only folders**.
 3. Confirm the Library folder is `/aurral`, then run
    **Settings → Status → Storage → Run checks**.
-4. In Navidrome, open **Settings → Music folders** and add `/aurral` as a
-   second folder, then let it scan.
-5. **Settings → Listening**: connect ListenBrainz (username and user token).
+4. **Settings → Listening**: connect ListenBrainz (username and user token).
    Navidrome must be scrobbling to ListenBrainz first; see
    `docs/navidrome.md` and Navidrome's Personal Settings.
-6. **Settings → Downloads → slskd**: Server URL
+5. **Settings → Downloads → slskd**: Server URL
    `http://slskd.default.svc.cluster.local:5030`, API key from 1Password item
    `Soulseek` field `api_key`, then **Test connection**.
-7. **Settings → Downloads → Quality** picks lossless first. yt-dlp is built in
+6. **Settings → Downloads → Quality** picks lossless first. yt-dlp is built in
    and needs no service. Expect YouTube bot checks from the cluster IP; a
    cookies file can be set there if it is needed as a fallback.
-8. Run a flow such as **Release Radar** from Discover → Discovery Modes. Approve
+7. Run a flow such as **Release Radar** from Discover → Discovery Modes. Approve
    or auto-approve from Wanted. Downloads arrive through slskd, get imported to
-   `/aurral`, and drop into Navidrome.
+   `/aurral`, and appear in Navidrome under `/music/aurral`.
 
 ## Backup
 
@@ -95,8 +100,9 @@ itself stays on the tank and is not covered by kopiur.
 ```bash
 kubectl -n default get hr,pvc,httproute -n default | grep aurral
 kubectl -n default get externalsecret slskd   # SecretSynced True after the api_key field lands
-kubectl -n default exec deploy/aurral -c app -- ls -ld /music /aurral /downloads/slskd/complete
-kubectl -n default exec deploy/navidrome -c app -- ls -ld /music /aurral
+kubectl -n default exec deploy/aurral -c app -- sh -c 'ls -ld /music /aurral /downloads/slskd/complete; ls -la /music/aurral'
+kubectl -n default exec deploy/navidrome -c app -- ls -ld /music /music/aurral
+kubectl -n default exec deploy/slskd -c app -- ls -ld /media/music/aurral
 kubectl -n default logs deploy/slskd --tail=20
 ```
 
