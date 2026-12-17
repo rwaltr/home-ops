@@ -243,7 +243,7 @@ is present and lets unauthenticated requests through.
 Keys are minted by `infra/cdktn/stacks/bootstrap.ts` into the
 `home-ops` vault — one item per client, consumed as `keys[].key` by environment
 substitution. A key's `metadata` carries the client identity, and that becomes the
-CEL variable `apiKey.client`, which the model allow-lists and the MCP
+CEL variable `apiKey.client`, which the model restrictions and MCP
 authorization rules are written against. Clients send it as
 `Authorization: Bearer <key>`; the gateway strips it before forwarding.
 
@@ -256,13 +256,18 @@ to any client that can read its own session id.
 | Client         | 1Password item | Models                                                     | MCP targets                                |
 | -------------- | -------------- | ---------------------------------------------------------- | ------------------------------------------ |
 | `grok`         | `grok`         | `deepseek-v4.1-flash`, `qwen3.8-omni-flash`                | `home-assistant` (read-only)               |
-| `pebble-index` | `pebble-index` | `deepseek-v4.1-flash`                                      | `home-assistant`, `home-assistant-control` |
+| `pebble-index` | `pebble-index` | All client-visible models                                  | `home-assistant`, `home-assistant-control` |
 | `pi`           | `pi`           | the three `claude-*-5-5` aliases, the four `auto-*` chains | all four targets                           |
 
-Direct Claude model aliases are absent from phone-client allow-lists because they
-consume the paid subscription. `pi` is the operator's client and can request those
-aliases directly. `allowedModels` also filters `/v1/models`, and a
-disallowed model is refused before any provider is contacted.
+Direct Claude model aliases and the `auto-*` chains can consume the paid
+subscription. `pi` is the operator's client and can request them. `allowedModels`
+also filters `/v1/models`, and a disallowed model is refused before any provider is
+contacted. Pebble's key has no
+`allowedModels` restriction: it can use every client-visible model alias, including
+future aliases added to the public catalog. That includes the Claude subscription
+aliases and `auto-*` chains (which can consume subscription quota), as well as cloud
+and shared-gateway models. Internal-only failover targets remain internal. This
+change is LLM-only; Pebble's MCP access is still governed separately by MCP policies.
 
 ### Verified live
 
