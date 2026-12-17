@@ -1,0 +1,128 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+# Aurral — music discovery, playlist flows, and downloads. Replaced Digarr on
+# 2026-12-17; Lidarr + Soularr remain the fallback if it disappoints.
+#
+# Layout mirrors Navidrome's: the music dataset is mounted at /music in both
+# containers, so Aurral's Library folder /music/aurral is visible to Navidrome
+# and playlist files carry paths both servers resolve. slskd's completed files
+# live under /downloads/slskd/complete, which is mounted at the same
+# /downloads/slskd path slskd reports — no remote path mapping is needed.
+# Usenet is not touched: SABnzbd stages on the media dataset at
+# /media/downloads/{incomplete,complete}, and the legacy
+# /downloads/{complete,incomplete} directories stay out of slskd's way.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: aurral
+spec:
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: aurral
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      strategy: rollback
+      retries: 3
+  values:
+    controllers:
+      aurral:
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: ghcr.io/lklynet/aurral
+              tag: 3.4.0@sha256:56e116d4b82d47b938ba0abdcc8af90cf66a9fe1e798d78edf46a4add847aed1
+            env:
+              AURRAL_DATA_DIR: /config
+              HOME: /tmp
+              TZ: America/Chicago
+              # First Library folder; the app creates it if missing.
+              LIBRARY_FOLDER: /music/aurral
+              FILE_BROWSE_ROOTS: /music,/downloads
+              TRUST_PROXY: "true"
+            probes:
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/health
+                    port: &port 3001
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              readiness: *probes
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/health
+                    port: *port
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 30
+            securityContext:
+              allowPrivilegeEscalation: false
+              # Verified against v3.2 by another repo: only /config, the media
+              # mounts and /tmp are written; yt-dlp updates go under /config.
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 100m
+                memory: 256Mi
+              limits:
+                memory: 2Gi
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+    service:
+      app:
+        ports:
+          http:
+            appProtocol: http
+            port: *port
+    persistence:
+      # SQLite database, settings, users, jobs, and yt-dlp updates.
+      config:
+        type: persistentVolumeClaim
+        accessMode: ReadWriteOnce
+        size: 2Gi
+        storageClass: openebs-hostpath
+        forceRename: aurral
+        globalMounts:
+          - path: /config
+      # Read-write: Aurral manages the library at /music/aurral. Navidrome reads
+      # the same host dataset at the same container path.
+      music:
+        type: hostPath
+        hostPath: /var/tank/nas/library/music
+        globalMounts:
+          - path: /music
+      # slskd's completed transfers land at /downloads/slskd/complete. Aurral
+      # moves the files it imports into /music/aurral and removes the rest.
+      downloads:
+        type: hostPath
+        hostPath: /var/tank/nas/downloads
+        globalMounts:
+          - path: /downloads
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp

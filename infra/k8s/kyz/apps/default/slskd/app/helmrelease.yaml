@@ -15,6 +15,24 @@ spec:
         strategy: Recreate
         annotations:
           reloader.stakater.com/auto: "true"
+        initContainers:
+          # slskd only creates its default directories. The custom download
+          # paths must exist and be writable by uid 1000. The /app PVC also
+          # carries a hand-written slskd.yml from the Digarr trial, and YAML
+          # overrides env vars in slskd — drop it so git stays authoritative.
+          prepare-dirs:
+            image:
+              repository: busybox
+              tag: stable@sha256:73aaf090f3d85aa34ee199857f03fa3a95c8ede2ffd4cc2cdb5b94e566b11662
+            command: ["sh", "-ec"]
+            args:
+              - |
+                mkdir -p /downloads/slskd/complete /downloads/slskd/incomplete
+                rm -f /app/slskd.yml
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
         containers:
           app:
             image:
@@ -23,6 +41,14 @@ spec:
             env:
               TZ: America/Chicago
               SLSKD__REMOTE__FILE_MANAGEMENT__ENABLED: "true"
+              # Dedicated subdirectories under the legacy downloads dataset.
+              # SABnzbd's active usenet staging lives on the media dataset at
+              # /media/downloads/{incomplete,complete}; /downloads/{complete,
+              # incomplete} stay untouched for the Arrs and old history.
+              SLSKD_DOWNLOADS_DIR: /downloads/slskd/complete
+              SLSKD_INCOMPLETE_DIR: /downloads/slskd/incomplete
+              SLSKD_SHARED_DIR: /media/music
+              SLSKD_SHARE_FILTER: '\.ini$;Thumbs.db$;\.DS_Store$'
             envFrom:
               - secretRef:
                   name: "{{ .Release.Name }}-secret"
