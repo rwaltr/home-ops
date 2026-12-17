@@ -194,15 +194,6 @@ spec:
         globalMounts:
           - path: /music
             readOnly: true
-      # Aurral's managed Library folder at the same container path Aurral uses.
-      # Added in Navidrome as a second music folder; relative M3U paths from
-      # Aurral resolve because both containers see /aurral.
-      aurral-music:
-        type: hostPath
-        hostPath: /var/tank/nas/library/aurral
-        globalMounts:
-          - path: /aurral
-            readOnly: true
       tmp:
         type: emptyDir
         globalMounts:

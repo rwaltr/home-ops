@@ -3,16 +3,19 @@
 # Aurral — music discovery, playlist flows, and downloads. Replaced Digarr on
 # 2026-12-17; Lidarr + Soularr remain the fallback if it disappoints.
 #
-# Two separate music mounts, because Aurral rejects a read-only folder that
-# contains or sits inside its Library folder (assertNoFolderOverlap in
-# backend/services/libraryFiles/readOnlyFolders.ts):
+# Aurral rejects a read-only folder that contains or sits inside its Library
+# folder (assertNoFolderOverlap in
+# backend/services/libraryFiles/readOnlyFolders.ts), so the existing collection
+# and the managed Library folder use different container paths:
 #
-#   /music    read-only  tank/nas/library/music   existing collection
-#   /aurral   read-write tank/nas/library/aurral  managed Library folder
+#   /music                        ro  tank/nas/library/music
+#   /aurral                       rw  tank/nas/library/music/aurral
+#   /music/aurral (emptyDir)          masks the managed subdir from the ro view
 #
-# Navidrome mounts the same two host datasets at the same container paths, so
-# read-only track paths (/music/...) and relative paths in Aurral's M3U files
-# both resolve there. slskd's completed files live under
+# The managed subdir sits inside the host music dataset, so every existing
+# reader (Navidrome /music, Jellyfin + slskd /media/music) sees new downloads
+# automatically. The mask keeps Aurral from indexing that same directory back
+# as part of the read-only /music scan. slskd's completed files live under
 # /downloads/slskd/complete, mounted at the same /downloads/slskd path slskd
 # reports — no remote path mapping is needed. Usenet is not touched: SABnzbd
 # stages on the media dataset at /media/downloads/{incomplete,complete}, and
@@ -125,12 +128,18 @@ spec:
           - path: /music
             readOnly: true
       # Managed Library folder: new downloads, quality upgrades, _flows, and
-      # _playlists. A sibling dataset, not a subdirectory of /music.
+      # _playlists, visible to every other app under /music/aurral. app-template
+      # emits mounts sorted by persistence key, so "music" mounts before
+      # "music-mask" and the mask lands on the existing host directory.
       library:
         type: hostPath
-        hostPath: /var/tank/nas/library/aurral
+        hostPath: /var/tank/nas/library/music/aurral
         globalMounts:
           - path: /aurral
+      music-mask:
+        type: emptyDir
+        globalMounts:
+          - path: /music/aurral
       # slskd's completed transfers land at /downloads/slskd/complete. Aurral
       # moves the files it imports into /aurral and removes the rest.
       downloads:
