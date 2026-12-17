@@ -2582,6 +2582,12 @@ history.
   now reads `Started streamserver on 10.20.0.13:8097`. The value sits in
   `/data/settings.json` on the PVC, not in git, so a PVC rebuild needs it
   again — it is now step 2 of the first-run list in `docs/music-assistant.md`.
+- **Lessons after the first evening (rwaltr).** Chromecast playback is clunky,
+  and MA cannot set the TV volume directly — a Cast-side limit, not the network.
+  A native Sendspin speaker exposes volume, mute and group sync at the protocol
+  level, so real speakers are the better endpoint. Every player found on first
+  boot (two TVs, Master Bedroom, Public space) is a Cast or AirPlay bridge on
+  the same native path. Recorded in `docs/music-assistant.md` under Rough edges.
 
 ## Open questions
 
