@@ -1,5 +1,10 @@
 # Music Assistant (player bridges + library hub)
 
+> **Parked 2026-12-17.** The pod is scaled to `replicas: 0` in the HelmRelease.
+> The PVC, providers, publish IP and kopiur snapshots stay. Flip it back to 1
+> (or delete the line) to wake it up. Do not comment the app out of
+> `apps/default/kustomization.yaml` — prune deletes the config PVC.
+
 Music Assistant server is the backend for HA's `music_assistant` integration.
 It indexes the tank music library and bridges it to speakers: Chromecast, Sonos,
 AirPlay and DLNA players are discovered on the media VLAN.
@@ -128,6 +133,9 @@ This replaces nothing: the Navidrome plugin stays as-is. See
   the next hardware step rather than adding more Cast endpoints.
 
 ## History
+
+- Parked 2026-12-17 with `replicas: 0` until there are Sendspin speakers to play
+  to. Pod off, config kept.
 
 - Deployed, then disabled 2026-10-11 in `apps/default/kustomization.yaml`
   because it was never adopted. The app directory stayed in-tree, so the revert
