@@ -68,12 +68,25 @@ and re-enable therefore starts empty. It has been in that state since the
 without a separate bridge. The AudioMuse NetworkPolicy allows the
 music-assistant pod on port 8000 for this.
 
-Settings → Providers → Add provider → AudioMuse-AI:
+**The provider matches ids through another MA music provider.** AudioMuse-AI
+stores the item ids of the media server it analyzed, which for us is Navidrome.
+MA's Filesystem provider (`/media/music`) uses its own ids, so picking it
+resolves nothing. Add an OpenSubsonic provider for Navidrome first, then map
+AudioMuse against that one.
 
-1. Server URL: `http://audiomuse-flask-service.default.svc.cluster.local:8000`.
-2. API token: the one AudioMuse's setup wizard generated. Read it from the
-   AudioMuse UI, do not copy it into git.
-3. Media provider: Navidrome, so track ids map onto the filesystem provider.
+1. Settings → Providers → Add provider → **OpenSubsonic Media Server Library**.
+   URL `http://navidrome.default.svc.cluster.local:4533`, with the Navidrome
+   username and API key.
+2. Settings → Providers → Add provider → **AudioMuse-AI**.
+   - Server URL: `http://audiomuse-flask-service.default.svc.cluster.local:8000`.
+   - API token: the one AudioMuse's setup wizard generated. Read it from the
+     AudioMuse UI. It is optional in the form but AudioMuse has auth on here.
+   - Media provider: the OpenSubsonic instance from step 1, not Filesystem.
+3. Turn on free-text search and the 'Inspired by recently played' row as wanted.
+
+OpenSubsonic and Filesystem serve the same files, so MA now has two providers
+for one library. Whether MA folds them into one library item is not verified
+yet. Check the artist list for duplicates after the scan.
 
 This replaces nothing: the Navidrome plugin stays as-is. See
 `docs/audiomuse.md`.
