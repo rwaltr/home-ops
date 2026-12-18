@@ -145,6 +145,13 @@ the second run left it alone. Migrations completed, `/api/heartbeat` returned 20
 with Hasheous enabled, and the setup wizard flag was true. The cluster run was
 not yet verified when this doc was written.
 
+The first live rollout exposed one difference from that local test. s6-overlay's
+preinit runs as uid 1000 and rejects a `/run` owned by root unless it is sticky
+world-writable. Kubelet's emptyDir is root:1000 with setgid permissions only.
+The `fix-run` initContainer runs as root with `CHOWN`/`FOWNER`, chowns `/run` to
+1000:1000 and sets mode 0755 before s6 starts. Every persistence item uses
+`advancedMounts` so that root container mounts only `/run`.
+
 ## Unverified at merge time
 
 - First-start migration duration and scan time on the 15,930-file library. The
