@@ -1,0 +1,43 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: romm
+spec:
+  # Postgres is the per-app CloudNativePG template (docs/postgres.md): the
+  # template bootstraps by RECOVERING from the Barman prefix, so the prefix is
+  # seeded once with `mise run cnpg:seed default romm` before the first merge.
+  components:
+    - ../../../../components/cnpg/pg18
+  healthCheckExprs:
+    - apiVersion: postgresql.cnpg.io/v1
+      kind: Cluster
+      failed: status.conditions.filter(e, e.type == 'Ready').all(e, e.status == 'False')
+      current: status.conditions.filter(e, e.type == 'Ready').all(e, e.status == 'True')
+  interval: 1h
+  path: ./infra/k8s/kyz/apps/default/romm/app
+  postBuild:
+    substitute:
+      APP: romm
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: default
+  # First start runs Alembic migrations in one transaction; upstream warns of
+  # 15-20 minutes on a large library. Keep this above the startup probe budget.
+  timeout: 35m
+  dependsOn:
+    - name: openebs # config/resources/assets/redis PVCs on openebs-hostpath
+      namespace: openebs
+    - name: cloudnative-pg
+      namespace: cnpg-system
+    - name: cloudnative-pg-barman-plugin # Cluster bootstraps from its ObjectStore
+      namespace: cnpg-system
+    - name: kube-prometheus-stack # the PodMonitor CRD
+      namespace: o11y
+    - name: onepassword-connect # the cnpg-rustfs S3 keys
+      namespace: external-secrets
+  wait: false

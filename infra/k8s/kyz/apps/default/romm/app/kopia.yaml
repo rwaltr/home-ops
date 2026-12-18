@@ -1,0 +1,84 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kopiur.home-operations.com/snapshotpolicy_v1alpha1.json
+# DELIBERATELY NOT using components/kopiur/backup: RomM keeps recoverable state in
+# THREE PVCs (config + assets + resources) and the component templates a single
+# ${PVC}. Flux postBuild substitution is string-level, so a variable-length
+# sources list cannot be expressed as a component variable (same exception as
+# FreshRSS's, HA's and Audiobookshelf's kopia.yaml).
+#
+# copyMethod: Direct is mandatory on openebs-hostpath (no CSI snapshots) — the
+# mover reads the live PVCs, so snapshots are crash-consistent. The database is
+# NOT here: it is the CNPG romm-postgres cluster, archived by Barman Cloud.
+# /redis-data is disposable task/session cache and deliberately not backed up; the
+# library is the tank hostPath and stays outside kopiur.
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotPolicy
+metadata:
+  name: romm
+  namespace: default
+spec:
+  repository:
+    kind: ClusterRepository
+    name: cluster-kopia
+  sources:
+    - pvc:
+        name: romm-config
+      sourcePathStrategy: PvcName
+    - pvc:
+        name: romm-assets
+      sourcePathStrategy: PvcName
+    - pvc:
+        name: romm-resources
+      sourcePathStrategy: PvcName
+  copyMethod: Direct
+  # The pod runs as 1000:1000 with fsGroup 1000, so a mover reading as 1000 can
+  # read every PVC. Stated explicitly because a mover that cannot read the data
+  # fails as a failed snapshot, not as a permission error.
+  mover:
+    securityContext:
+      runAsUser: 1000
+      runAsGroup: 1000
+    podSecurityContext:
+      fsGroup: 1000
+  retention:
+    keepLatest: 7
+    keepDaily: 14
+    keepWeekly: 4
+  # Verification duplicated from components/kopiur/backup — this policy is
+  # hand-written for the multi-PVC reason above. Keep the two in step; without it
+  # kopiur verifies nothing here and `status.lastVerified` stays empty.
+  # `capacity` must hold a full restore of every source (1 + 10 + 20 GiB), and
+  # `storageClassName` is required on the deep tier: this cluster has no default
+  # StorageClass, so a scratch PVC that omits it never binds and the deep-verify
+  # Job sits Pending.
+  verification:
+    quick:
+      schedule:
+        cron: "H 4 * * *"
+        jitter: 30m
+      maxErrors: 0
+    deep:
+      schedule:
+        cron: "H 5 * * 0"
+        jitter: 1h
+      capacity: 40Gi
+      storageClassName: openebs-hostpath
+    # stats.bytes (not stats.files) is the quick coverage signal: a static tree
+    # is served from kopia's cache and reports stats.files == 0 while healthy.
+    successExpr: "(tier == 'quick' ? stats.bytes > 0 : restored.files > 0) && stats.errors == 0"
+    verifyFilesPercent: 10
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kopiur.home-operations.com/snapshotschedule_v1alpha1.json
+apiVersion: kopiur.home-operations.com/v1alpha1
+kind: SnapshotSchedule
+metadata:
+  name: romm-nightly
+  namespace: default
+spec:
+  policyRef:
+    name: romm
+  schedule:
+    # H is a deterministic offset; 23:00 is clear of the other movers.
+    cron: "H 23 * * *"
+    jitter: 30m
+    runOnCreate: false
