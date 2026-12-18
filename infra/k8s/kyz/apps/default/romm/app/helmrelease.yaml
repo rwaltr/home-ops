@@ -43,13 +43,40 @@ spec:
         annotations:
           reloader.stakater.com/auto: "true"
         initContainers:
+          # s6-overlay's preinit runs as uid 1000 and rejects /run unless it is
+          # owned by uid 1000 or sticky world-writable. Kubelet's emptyDir is
+          # root:1000 with only setgid permissions, and the unprivileged s6
+          # cannot fix it. This one-shot root container chowns /run once per
+          # pod start; advancedMounts keeps every other volume out of it.
+          fix-run:
+            image: &image
+              repository: docker.io/rommapp/romm
+              tag: 5.5.2@sha256:2a25d29b01e74189b6d64565a9a71ca4c5bd578a2acf45abdc13477599da7076
+            command: ["/bin/sh", "-ec"]
+            args:
+              - |
+                chown 1000:1000 /run
+                chmod 0755 /run
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              runAsNonRoot: false
+              runAsUser: 0
+              runAsGroup: 0
+              capabilities:
+                drop: ["ALL"]
+                add: ["CHOWN", "FOWNER"]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 16Mi
+              limits:
+                memory: 64Mi
           # Seeds config.yml onto an EMPTY config volume and never overwrites an
           # existing one. The guard is the point: a restart, upgrade or rollout
           # must not discard config the UI has since changed.
           seed-config:
-            image: &image
-              repository: docker.io/rommapp/romm
-              tag: 5.5.2@sha256:2a25d29b01e74189b6d64565a9a71ca4c5bd578a2acf45abdc13477599da7076
+            image: *image
             command: ["/bin/sh", "-ec"]
             args:
               - |
@@ -191,6 +218,9 @@ spec:
           - name: envoy-internal
             namespace: network
     persistence:
+      # advancedMounts rather than globalMounts on every item here: global mounts
+      # are attached to initContainers too, and the root fix-run initContainer
+      # must see only /run.
       # Writable: the UI can edit config.yml, and the seed copies it here once.
       config:
         type: persistentVolumeClaim
@@ -200,8 +230,12 @@ spec:
         # Pinned: app-template only suffixes PVC names once a second PVC exists,
         # and the kopiur policy refers to these exact names.
         forceRename: romm-config
-        globalMounts:
-          - path: /romm/config
+        advancedMounts:
+          romm:
+            app:
+              - path: /romm/config
+            seed-config:
+              - path: /romm/config
       # Uploaded saves, save states, screenshots — user data, backed up.
       assets:
         type: persistentVolumeClaim
@@ -209,8 +243,10 @@ spec:
         size: 10Gi
         storageClass: openebs-hostpath
         forceRename: romm-assets
-        globalMounts:
-          - path: /romm/assets
+        advancedMounts:
+          romm:
+            app:
+              - path: /romm/assets
       # Downloaded covers, screenshots and metadata — expensive to refetch,
       # backed up alongside assets.
       resources:
@@ -219,8 +255,10 @@ spec:
         size: 20Gi
         storageClass: openebs-hostpath
         forceRename: romm-resources
-        globalMounts:
-          - path: /romm/resources
+        advancedMounts:
+          romm:
+            app:
+              - path: /romm/resources
       # Embedded Valkey's snapshot file (sessions, task queue). Disposable, so
       # it is not in the kopiur policy, but a PVC keeps queued tasks across rolls.
       redis:
@@ -229,16 +267,20 @@ spec:
         size: 1Gi
         storageClass: openebs-hostpath
         forceRename: romm-redis
-        globalMounts:
-          - path: /redis-data
+        advancedMounts:
+          romm:
+            app:
+              - path: /redis-data
       # The games dataset, read-write: owned 1000:users on the tank, so the
       # container's uid 1000 can manage uploads and deletes in place.
       library:
         type: hostPath
         hostPath: /var/tank/nas/library/games
-        globalMounts:
-          - path: /romm/library
-      # Seed only — visible to the initContainer, never to the app container.
+        advancedMounts:
+          romm:
+            app:
+              - path: /romm/library
+      # Seed only — visible to the seed initContainer, never to the app.
       seed:
         type: configMap
         name: romm-config-seed
@@ -249,15 +291,23 @@ spec:
                 readOnly: true
       tmp:
         type: emptyDir
-        globalMounts:
-          - path: /tmp
+        advancedMounts:
+          romm:
+            app:
+              - path: /tmp
       # s6 needs a writable /run (with exec) and the nginx envsubst template
       # script writes the wsgi upstream into /etc/nginx/conf.d on every start.
       run:
         type: emptyDir
-        globalMounts:
-          - path: /run
+        advancedMounts:
+          romm:
+            app:
+              - path: /run
+            fix-run:
+              - path: /run
       nginx-conf:
         type: emptyDir
-        globalMounts:
-          - path: /etc/nginx/conf.d
+        advancedMounts:
+          romm:
+            app:
+              - path: /etc/nginx/conf.d
