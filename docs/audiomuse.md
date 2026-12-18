@@ -18,7 +18,9 @@ After the HelmRelease is ready:
 2. Complete the setup wizard. Set the Navidrome URL to `http://navidrome.default.svc.cluster.local:4533`.
 3. Enter your Navidrome username and password or API key in the wizard. These credentials stay in AudioMuse's database and never enter Git.
 4. Configure AudioMuse's own login and API token in the wizard. Keep the token for the Navidrome plugin step below.
-5. Choose an AI provider only if you want its text/chat naming features. The manifests do not set a provider. The worker's NetworkPolicy permits `agentgateway` on its in-cluster listener and public HTTPS providers.
+5. The AI provider is set to `OPENAI` with the model `auto-quick` on `http://agentgateway.default.svc.cluster.local:8082/v1/chat/completions`. The key is the placeholder `unused` because agentgateway's internal listener wants none. These four values live in the `app_config` table, not in Git. The worker's NetworkPolicy permits `agentgateway` on its in-cluster listener and public HTTPS providers.
+
+`auto-quick` is not local. Its chain starts on `go/deepseek-v4.1-flash` (opencode.ai), then `claude-haiku-5-5` (cliproxyapi), then `deepseek-v4.1-flash` (OpenRouter). The self-hosted aliases on Dan's gateway are `nvidia-llama`, `gptoss-llama` and `intel-vl`. No LLM pod runs in this cluster.
 
 The worker is CPU-only. Upstream documents 8Gi free memory. Mouse runs at about 74%, so the worker has a 4Gi limit as a bet that it needs less. If the worker is OOM-killed during the first analysis, raise `worker.resources.limits.memory` in the HelmRelease. The API and setup wizard do not run the analysis by themselves.
 
