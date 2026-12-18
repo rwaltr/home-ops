@@ -48,7 +48,7 @@ on the dashboard without someone deciding it should, and the review happens in
 the same commit as the service.
 
 **Currently annotated:** everything user-facing, grouped by what the thing is
-rather than where it runs — Media (Jellyfin, Navidrome, Music Assistant, Seerr), Media Ops (Radarr,
+rather than where it runs — Media (Jellyfin, Navidrome, Music Assistant, RomM, Seerr), Media Ops (Radarr,
 Sonarr, Prowlarr, Bazarr, SABnzbd, Unmanic, slskd), Smart Home (Home Assistant,
 Zigbee2MQTT, Z-Wave JS UI, ESPHome, go2rtc), Household (Radicale), Photos (Immich), Reading (FreshRSS), AI (agentgateway, Hermes), Comms
 (Sable), Monitoring (Grafana, Prometheus, Alertmanager), Tools

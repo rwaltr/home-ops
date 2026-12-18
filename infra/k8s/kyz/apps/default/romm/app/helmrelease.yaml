@@ -1,0 +1,263 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+# RomM — ROM manager over the existing tank games dataset
+# (/var/tank/nas/library/games, Structure A: roms/<platform>/<game>). The library
+# is mounted READ-WRITE so uploads, renames and deletes through the UI reach the
+# dataset; saves/states/screenshots live on their own assets PVC.
+#
+# Internal-only: the route carries only envoy-internal. Adding envoy-external is
+# the whole publish step — see docs/romm.md.
+#
+# Postgres is this app's CNPG cluster (components/cnpg/pg18). CloudNativePG
+# generates romm-postgres-app with host/port/dbname/username/password, which the
+# env below references; there is no DB password in git or 1Password.
+#
+# The first start runs Alembic migrations in one transaction, which upstream
+# warns can take 15-20 minutes on a large library. A liveness kill mid-migration
+# rolls the batch back and loops forever, so the startup probe gets a ~30m budget
+# and liveness/readiness wait behind it. The same budget is on spec.timeout.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: romm
+spec:
+  interval: 1h
+  timeout: 35m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      strategy: rollback
+      retries: 3
+  chartRef:
+    kind: OCIRepository
+    name: romm
+  values:
+    fullnameOverride: romm
+    controllers:
+      romm:
+        # RWO PVCs: never let an old pod and a new one hold the same volumes.
+        strategy: Recreate
+        annotations:
+          reloader.stakater.com/auto: "true"
+        initContainers:
+          # Seeds config.yml onto an EMPTY config volume and never overwrites an
+          # existing one. The guard is the point: a restart, upgrade or rollout
+          # must not discard config the UI has since changed.
+          seed-config:
+            image: &image
+              repository: docker.io/rommapp/romm
+              tag: 5.5.2@sha256:2a25d29b01e74189b6d64565a9a71ca4c5bd578a2acf45abdc13477599da7076
+            command: ["/bin/sh", "-ec"]
+            args:
+              - |
+                if [ -f /romm/config/config.yml ]; then
+                  echo "config.yml already present, not seeding"
+                  exit 0
+                fi
+                cp /seed/config.yml /romm/config/config.yml
+                echo "seeded config.yml onto empty config volume"
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop: ["ALL"]
+            resources:
+              requests:
+                cpu: 10m
+                memory: 16Mi
+              limits:
+                memory: 64Mi
+        containers:
+          app:
+            image: *image
+            env:
+              TZ: America/Chicago
+              ROMM_BASE_URL: https://romm.waltr.tech
+              # Cookies are only ever served over the gateway's HTTPS listener.
+              ROMM_SESSION_SECURE_COOKIE: "true"
+              ROMM_DB_DRIVER: postgresql
+              DB_HOST:
+                valueFrom:
+                  secretKeyRef:
+                    name: romm-postgres-app
+                    key: host
+              DB_PORT:
+                valueFrom:
+                  secretKeyRef:
+                    name: romm-postgres-app
+                    key: port
+              DB_NAME:
+                valueFrom:
+                  secretKeyRef:
+                    name: romm-postgres-app
+                    key: dbname
+              DB_USER:
+                valueFrom:
+                  secretKeyRef:
+                    name: romm-postgres-app
+                    key: username
+              DB_PASSWD:
+                valueFrom:
+                  secretKeyRef:
+                    name: romm-postgres-app
+                    key: password
+              ROMM_AUTH_SECRET_KEY:
+                valueFrom:
+                  secretKeyRef:
+                    name: romm-auth
+                    key: ROMM_AUTH_SECRET_KEY
+              # Key-less metadata provider enabled for the first deploy. Add paid
+              # /account providers (ScreenScraper, SteamGridDB, RetroAchievements,
+              # IGDB) through a 1Password item and ExternalSecret later.
+              HASHEOUS_API_ENABLED: "true"
+            # nginx serves :8080 and s6 starts it only after migrations and the
+            # startup script complete, so /api/heartbeat answers 200 only on a
+            # finished boot. The startup probe is the migration gate.
+            probes:
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/heartbeat
+                    port: &port 8080
+                  periodSeconds: 30
+                  timeoutSeconds: 5
+                  failureThreshold: 5
+              readiness: *probes
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/heartbeat
+                    port: *port
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 180 # ~30m budget for first-start migrations
+            securityContext:
+              allowPrivilegeEscalation: false
+              # Only /run, /tmp and the envsubst output dir are writable outside
+              # the data mounts; all three are emptyDirs below. /var/www/html's
+              # resources symlink already targets /romm/resources.
+              readOnlyRootFilesystem: true
+              capabilities: { drop: ["ALL"] }
+            resources:
+              requests:
+                cpu: 100m
+                memory: 512Mi
+              limits:
+                # Scanning hashes and opens thousands of archives; 4 scan workers
+                # plus the web pool hold their working set in memory. No CPU
+                # limit (it would throttle below 100% usage), memory bounded —
+                # this node has no swap.
+                memory: 3Gi
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+    service:
+      app:
+        controller: romm
+        ports:
+          http:
+            appProtocol: http
+            port: *port
+    route:
+      app:
+        annotations:
+          gatus.home-operations.com/endpoint: |-
+            conditions: ["[STATUS] == 200"]
+          # Discovered by Homepage: it lists HTTPRoutes carrying this annotation
+          # and derives href from the hostname below — see docs/homepage.md.
+          gethomepage.dev/enabled: "true"
+          gethomepage.dev/name: RomM
+          gethomepage.dev/description: ROM library
+          gethomepage.dev/group: Media
+          gethomepage.dev/icon: romm.png
+        hostnames:
+          - romm.waltr.tech
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+    persistence:
+      # Writable: the UI can edit config.yml, and the seed copies it here once.
+      config:
+        type: persistentVolumeClaim
+        accessMode: ReadWriteOnce
+        size: 1Gi
+        storageClass: openebs-hostpath
+        # Pinned: app-template only suffixes PVC names once a second PVC exists,
+        # and the kopiur policy refers to these exact names.
+        forceRename: romm-config
+        globalMounts:
+          - path: /romm/config
+      # Uploaded saves, save states, screenshots — user data, backed up.
+      assets:
+        type: persistentVolumeClaim
+        accessMode: ReadWriteOnce
+        size: 10Gi
+        storageClass: openebs-hostpath
+        forceRename: romm-assets
+        globalMounts:
+          - path: /romm/assets
+      # Downloaded covers, screenshots and metadata — expensive to refetch,
+      # backed up alongside assets.
+      resources:
+        type: persistentVolumeClaim
+        accessMode: ReadWriteOnce
+        size: 20Gi
+        storageClass: openebs-hostpath
+        forceRename: romm-resources
+        globalMounts:
+          - path: /romm/resources
+      # Embedded Valkey's snapshot file (sessions, task queue). Disposable, so
+      # it is not in the kopiur policy, but a PVC keeps queued tasks across rolls.
+      redis:
+        type: persistentVolumeClaim
+        accessMode: ReadWriteOnce
+        size: 1Gi
+        storageClass: openebs-hostpath
+        forceRename: romm-redis
+        globalMounts:
+          - path: /redis-data
+      # The games dataset, read-write: owned 1000:users on the tank, so the
+      # container's uid 1000 can manage uploads and deletes in place.
+      library:
+        type: hostPath
+        hostPath: /var/tank/nas/library/games
+        globalMounts:
+          - path: /romm/library
+      # Seed only — visible to the initContainer, never to the app container.
+      seed:
+        type: configMap
+        name: romm-config-seed
+        advancedMounts:
+          romm:
+            seed-config:
+              - path: /seed
+                readOnly: true
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
+      # s6 needs a writable /run (with exec) and the nginx envsubst template
+      # script writes the wsgi upstream into /etc/nginx/conf.d on every start.
+      run:
+        type: emptyDir
+        globalMounts:
+          - path: /run
+      nginx-conf:
+        type: emptyDir
+        globalMounts:
+          - path: /etc/nginx/conf.d

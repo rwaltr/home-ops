@@ -44,6 +44,7 @@ resources:
   - ./aurral/ks.yaml
   - ./kavita/ks.yaml
   - ./audiobookshelf/ks.yaml
+  - ./romm/ks.yaml
   - ./kept/ks.yaml
   - ./rustfs/ks.yaml
   - ./homepage/ks.yaml

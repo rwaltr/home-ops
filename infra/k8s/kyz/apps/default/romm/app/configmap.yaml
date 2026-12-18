@@ -1,0 +1,19 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/configmap
+# RomM 5.3+ refuses to start unless filesystem.structure is declared in
+# config.yml. The games dataset is Structure A: roms/{platform}/{game} under the
+# library root, with an optional bios/{platform} firmware tree.
+#
+# The file is seeded ONCE onto the romm-config PVC by an initContainer; the PVC is
+# writable afterwards because RomM's UI can update config.yml itself. Changing
+# this ConfigMap therefore does not overwrite an existing config.yml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: romm-config-seed
+data:
+  config.yml: |
+    filesystem:
+      structure:
+        default: "roms/{platform}/{game}"
+        firmware: "bios/{platform}"

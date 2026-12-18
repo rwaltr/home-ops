@@ -24,7 +24,7 @@ deliberate.
 | -------------------------- | ---------------------------------------------------------------- |
 | `tank/nas/library/books`   | **The existing book collection.** Both apps mount this one path. |
 | `tank/nas/library/archive` | exists, untouched                                                |
-| `tank/nas/library/games`   | exists, untouched                                                |
+| `tank/nas/library/games`   | RomM's ROM library — see [romm.md](romm.md)                      |
 | `tank/nas/library/media`   | movies/tv/videos — the Jellyfin/Sonarr/Radarr libraries          |
 | `tank/nas/library/music`   | Navidrome + Jellyfin                                             |
 | `tank/nas/pictures`        | Immich                                                           |
