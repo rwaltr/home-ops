@@ -1,6 +1,6 @@
 # Hermes Agent
 
-Hermes is a general-purpose agent with a web dashboard and a Matrix channel. It
+Hermes is a general-purpose agent with a browser Webapp and a Matrix channel. It
 runs the stock `nousresearch/hermes-agent` image with no custom persona.
 Sysadmin work belongs to [Televec](televec.md).
 
@@ -24,8 +24,23 @@ the PVC still hold it.
 
 ## Image
 
-The deployment uses `nousresearch/hermes-agent:v0.23.3`, pinned to digest
-`sha256:3e9fe4c6ef36490f43aa0d0d80f9df64e9c92a576eee3042f1a97c8813c05355`.
+The deployment uses `nousresearch/hermes-agent:v1.1.0`, pinned to digest
+`sha256:33935c28e77a282086c6e976adb9887221b846fa7f8ef775a93b8b5d47f0c84e`.
+
+## Webapp (gateway)
+
+Since v1.0 the gateway serves the Webapp (Hermes Desktop in a browser) on port 9120. Upstream deprecated the standalone dashboard (`HERMES_DASHBOARD`, port
+9119), so it is off here. The managed config sets `webapp.enabled`,
+`webapp.host: 0.0.0.0` and `webapp.public_url`.
+
+`public_url` makes the OIDC callback `https://`, because envoy-internal
+terminates TLS. `dashboard.trusted_proxies` lists the pod CIDR
+`10.244.0.0/24`. Hermes then trusts `X-Forwarded-Proto` from envoy and sets
+Secure cookies. `/api/health` stays public and backs the probes.
+
+Hermes also sends upgrade defaults that cost model calls. `cron.proactive` and
+`display.prompt_suggestions` default on in v1.1. Turn them off in the managed
+config if they spend too much.
 
 ## Models
 
@@ -45,14 +60,16 @@ everything else stays agent-controlled.
 The managed layer pins only the model routing and the search backend. Toolsets,
 memory, skills and cron use Hermes defaults.
 
-## Dashboard OIDC
+## Webapp OIDC
 
-The dashboard requires Kanidm OIDC with no basic-auth fallback. Kaniop creates a
+The Webapp requires Kanidm OIDC with no basic-auth fallback. The managed config
+sets `dashboard.oauth.provider: self-hosted`, and the issuer comes from
+`HERMES_DASHBOARD_OIDC_ISSUER`. Kaniop creates a
 confidential OIDC client with PKCE enabled:
 
-| Dashboard | URL                         | Kanidm client | Who can log in  |
-| --------- | --------------------------- | ------------- | --------------- |
-| Hermes    | <https://hermes.waltr.tech> | `hermes`      | `hermes_admins` |
+| Webapp | URL                         | Kanidm client | Who can log in  |
+| ------ | --------------------------- | ------------- | --------------- |
+| Hermes | <https://hermes.waltr.tech> | `hermes`      | `hermes_admins` |
 
 The `hermes_admins` group lives in `infra/k8s/kyz/apps/identity/resources/app/`.
 Do not scope `idm_admins`. It holds only the operator account, so Kanidm logs
@@ -104,9 +121,9 @@ No secret values belong in Git.
 kubectl -n default get helmrelease,pod,pvc,externalsecret | grep hermes
 kubectl -n default exec deploy/hermes -c app -- hermes status
 kubectl -n default exec deploy/hermes -c app -- hermes -z "Reply with the single word: OK"
-curl -sS -o /dev/null -w 'dashboard %{http_code}\n' https://hermes.waltr.tech/
+curl -sS -o /dev/null -w 'webapp %{http_code}\n' https://hermes.waltr.tech/
 ```
 
-The dashboard should redirect unauthenticated requests to Kanidm. After the
+The Webapp should redirect unauthenticated requests to Kanidm. After the
 Matrix item exists, message the bot from the allowlisted account. Confirm an
 unlisted sender or room gets no response.
