@@ -8,6 +8,7 @@ resources:
   - ./network-policy.yaml
   - ./oauth2client.yaml
   - ./ocirepository.yaml
+  - ./prometheusrule.yaml
   - ./rbac.yaml
   - ./securitypolicy.yaml
   - ./servicemonitor.yaml
