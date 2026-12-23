@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - ./group-forgejo-admins.yaml
   - ./group-grafana-admins.yaml
+  - ./group-hermes-admins.yaml
   - ./group-kritika-admins.yaml
   - ./group-renovate-admins.yaml
   - ./group-rustfs-admins.yaml

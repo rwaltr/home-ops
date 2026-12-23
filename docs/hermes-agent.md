@@ -58,9 +58,11 @@ Matrix requires E2EE. Do not use the bot token in a shared shell environment.
 The dashboard requires Kanidm OIDC with no basic-auth fallback. Kaniop creates a
 confidential OIDC client with PKCE enabled:
 
-| Dashboard | URL                         | Kanidm client | Who can log in |
-| --------- | --------------------------- | ------------- | -------------- |
-| Teletran  | <https://hermes.waltr.tech> | `hermes`      | `idm_admins`   |
+| Dashboard | URL                         | Kanidm client | Who can log in  |
+| --------- | --------------------------- | ------------- | --------------- |
+| Teletran  | <https://hermes.waltr.tech> | `hermes`      | `hermes_admins` |
+
+The `hermes_admins` group lives in `infra/k8s/kyz/apps/identity/resources/app/`. Do not scope `idm_admins`. It holds only the operator account, so Kanidm logs `Identity does not have access to the requested scopes` and the browser never reaches `/auth/callback`.
 
 The callback URL is `/auth/callback` on the hostname. The HTTPRoute attaches only
 to `envoy-internal`, so the hostname is not published externally. Kanidm provides
