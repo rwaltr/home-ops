@@ -7,4 +7,3 @@ resources:
   - ./helmrelease.yaml
   - ./oauth2client.yaml
   - ./ocirepository.yaml
-  - ./rbac.yaml

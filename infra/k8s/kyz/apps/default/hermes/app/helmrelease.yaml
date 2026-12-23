@@ -1,14 +1,12 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+# Hermes: a general-purpose agent with a dashboard (Kanidm OIDC) and a Matrix
+# channel. Models come from agentgateway. No repo checkout, GitHub App, or
+# cluster RBAC: sysadmin work belongs to Televec (docs/televec.md).
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
   name: hermes
-  annotations:
-    # The init container below uses shell ${GH}/${GO}; without this Flux's
-    # postBuild substitution (added for the kopiur backup component) would
-    # replace them with empty strings and break the image.
-    kustomize.toolkit.fluxcd.io/substitute: disabled
 spec:
   chartRef:
     kind: OCIRepository
@@ -28,180 +26,6 @@ spec:
         strategy: Recreate
         annotations:
           reloader.stakater.com/auto: "true"
-        initContainers:
-          # Seed config.yaml + SOUL.md from the ConfigMap onto the data volume.
-          # Hermes migrates/extends config on start, so it must be writable (a
-          # read-only ConfigMap mount at /opt/data/config.yaml would break it).
-          config:
-            image:
-              repository: nousresearch/hermes-agent
-              tag: v0.23.3@sha256:3e9fe4c6ef36490f43aa0d0d80f9df64e9c92a576eee3042f1a97c8813c05355
-            command:
-              - /bin/bash
-              - -c
-              - |
-                set -euo pipefail
-                install -m 600 -o 10000 -g 10000 /config/config.yaml /opt/data/config.yaml
-                install -m 600 -o 10000 -g 10000 /config/SOUL.md /opt/data/SOUL.md
-                # In-cluster kubeconfig. tokenFile keeps the (rotating) projected SA
-                # token fresh without baking a token into the file.
-                mkdir -p /opt/data/.kube
-                printf '%s\n' \
-                  'apiVersion: v1' \
-                  'kind: Config' \
-                  'clusters:' \
-                  '- name: in-cluster' \
-                  '  cluster:' \
-                  '    server: https://kubernetes.default.svc' \
-                  '    certificate-authority: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt' \
-                  'contexts:' \
-                  '- name: in-cluster' \
-                  '  context:' \
-                  '    cluster: in-cluster' \
-                  '    user: hermes' \
-                  '    namespace: default' \
-                  'current-context: in-cluster' \
-                  'users:' \
-                  '- name: hermes' \
-                  '  user:' \
-                  '    tokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token' \
-                  > /opt/data/.kube/config
-                chmod 600 /opt/data/.kube/config
-                chown -R 10000:10000 /opt/data/.kube
-                # Seed the repo-conventions skill (git-tracked, re-seeded each start).
-                mkdir -p /opt/data/skills/home-ops
-                install -m 600 -o 10000 -g 10000 /config/home-ops-SKILL.md /opt/data/skills/home-ops/SKILL.md
-                mkdir -p /opt/data/workspace
-                chown 10000:10000 /opt/data/workspace
-                # Skip bundled-skill seeding (skills are disabled; SOUL/config carry the brief).
-                touch /opt/data/.no-bundled-skills
-                chown 10000:10000 /opt/data/.no-bundled-skills
-            securityContext:
-              runAsNonRoot: false
-              runAsUser: 0
-              runAsGroup: 0
-              allowPrivilegeEscalation: false
-              capabilities:
-                drop:
-                  - ALL
-                add:
-                  - CHOWN
-                  - DAC_OVERRIDE
-                  - FOWNER
-          # Mint a teletraan-x App installation token and clone/refresh the repo.
-          # The `gitcreds` sidecar keeps the token fresh; this init only needs a
-          # valid credential to get the checkout in place before the app starts.
-          repo:
-            image:
-              repository: nousresearch/hermes-agent
-              tag: v0.23.3@sha256:3e9fe4c6ef36490f43aa0d0d80f9df64e9c92a576eee3042f1a97c8813c05355
-            command:
-              - /bin/bash
-              - -c
-              - |
-                set -uo pipefail
-                if ! python3 /scripts/git-broker.py once; then
-                  echo "[repo-init] git broker did not complete; starting without a checkout" >&2
-                fi
-                exit 0
-            env:
-              GITHUB_APP_CLIENT_ID:
-                valueFrom:
-                  secretKeyRef:
-                    name: hermes-gitcreds-secret
-                    key: GITHUB_APP_CLIENT_ID
-              GITHUB_APP_PRIVATE_KEY:
-                valueFrom:
-                  secretKeyRef:
-                    name: hermes-gitcreds-secret
-                    key: GITHUB_APP_PRIVATE_KEY
-              GIT_CONFIG_GLOBAL: /opt/data/.gitconfig
-            securityContext:
-              runAsNonRoot: false
-              runAsUser: 0
-              runAsGroup: 0
-          # Install CLI toolchain (mise, uv, gh, go, homebrew) into the persisted
-          # data dir so the terminal tool can use them. Guarded, so restarts don't
-          # re-download. Mirrors the eleboucher/1Solon home-ops setups.
-          tools:
-            image:
-              repository: nousresearch/hermes-agent
-              tag: v0.23.3@sha256:3e9fe4c6ef36490f43aa0d0d80f9df64e9c92a576eee3042f1a97c8813c05355
-            command:
-              - /bin/bash
-              - -c
-              - |
-                set -euo pipefail
-                P=/opt/data/.local
-                mkdir -p "$P/bin"
-                if [ ! -x "$P/bin/uv" ]; then
-                  curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR="$P/bin" UV_NO_MODIFY_PATH=1 sh
-                fi
-                if [ ! -x "$P/bin/mise" ]; then
-                  curl -LsSf https://mise.run | env MISE_INSTALL_PATH="$P/bin/mise" sh
-                fi
-                # kubectl straight from dl.k8s.io: no GitHub API, no mise
-                # rate-limit dependency. The repo toolchain (flux, helm, ...) can
-                # be installed later by the agent with `mise install` if wanted.
-                if [ ! -x "$P/bin/kubectl" ]; then
-                  KVER=$(curl -fsSL https://dl.k8s.io/release/stable.txt)
-                  curl -fsSL -o "$P/bin/kubectl" "https://dl.k8s.io/release/${KVER}/bin/linux/amd64/kubectl"
-                  chmod 755 "$P/bin/kubectl"
-                fi
-                # flux: the GitOps diagnostic surface (get ks / logs / trace).
-                # GitHub release ASSET downloads are not API-rate-limited (only
-                # the API is), and mise can't authenticate to third-party repos
-                # with a home-ops-scoped App token, so fetch + verify directly.
-                if [ ! -x "$P/bin/flux" ]; then
-                  FLUX=2.9.5
-                  base="https://github.com/fluxcd/flux2/releases/download/v${FLUX}"
-                  tarball="/tmp/flux_${FLUX}_linux_amd64.tar.gz"
-                  curl -fsSL -o "$tarball" "$base/flux_${FLUX}_linux_amd64.tar.gz"
-                  curl -fsSL -o /tmp/flux.sums "$base/flux_${FLUX}_checksums.txt"
-                  ( cd /tmp && grep "flux_${FLUX}_linux_amd64.tar.gz" flux.sums | sha256sum -c - )
-                  tar -xzf "$tarball" -C "$P/bin" flux
-                  chmod 755 "$P/bin/flux"
-                  rm -f "$tarball" /tmp/flux.sums
-                fi
-                if [ ! -x "$P/bin/jq" ]; then
-                  JQ=1.7.1
-                  base="https://github.com/jqlang/jq/releases/download/jq-${JQ}"
-                  curl -fsSL -o "$P/bin/jq" "$base/jq-linux-amd64"
-                  curl -fsSL -o /tmp/jq.sums "$base/sha256sum.txt"
-                  ( cd "$P/bin" && awk '/jq-linux-amd64/{print $1"  jq"}' /tmp/jq.sums | sha256sum -c - )
-                  chmod 755 "$P/bin/jq"
-                  rm -f /tmp/jq.sums
-                fi
-                if [ ! -x "$P/bin/gh" ]; then
-                  GH=2.101.0
-                  curl -fsSL "https://github.com/cli/cli/releases/download/v${GH}/gh_${GH}_linux_amd64.tar.gz" | tar xz -C /tmp
-                  install -m 755 "/tmp/gh_${GH}_linux_amd64/bin/gh" "$P/bin/gh"
-                  rm -rf "/tmp/gh_${GH}_linux_amd64"
-                fi
-                if [ ! -x "$P/go/bin/go" ]; then
-                  GO=1.27.1
-                  curl -fsSL "https://go.dev/dl/go${GO}.linux-amd64.tar.gz" | tar xz -C "$P"
-                fi
-                if [ ! -x "$P/homebrew/bin/brew" ]; then
-                  git clone --depth 1 --branch 7.0.4 https://github.com/Homebrew/brew "$P/homebrew"
-                fi
-                chown -R 10000:10000 "$P"
-            env:
-              MISE_DATA_DIR: /opt/data/.local/share/mise
-              MISE_CACHE_DIR: /opt/data/.cache/mise
-              MISE_CONFIG_DIR: /opt/data/.config/mise
-            securityContext:
-              runAsNonRoot: false
-              runAsUser: 0
-              runAsGroup: 0
-              allowPrivilegeEscalation: false
-              capabilities:
-                drop:
-                  - ALL
-                add:
-                  - CHOWN
-                  - DAC_OVERRIDE
-                  - FOWNER
         containers:
           app:
             image:
@@ -210,45 +34,18 @@ spec:
             args:
               - gateway
               - run
-            # The agent's terminal runs `bash -l`, which resets PATH from
-            # /etc/profile; drop a profile.d entry (after the reset) so the
-            # brokered gh wrapper, .local/bin tools and mise shims all resolve.
-            lifecycle:
-              postStart:
-                exec:
-                  command:
-                    - /bin/sh
-                    - -c
-                    - |
-                      printf '%s\n' 'export PATH=/opt/data/teletran/bin:/opt/data/.local/bin:/opt/data/.local/share/mise/shims:/opt/data/.local/go/bin:/opt/data/.local/homebrew/bin:/opt/hermes/bin:/opt/hermes/.venv/bin:$PATH' > /etc/profile.d/00-teletran-path.sh
-                      chmod 0644 /etc/profile.d/00-teletran-path.sh
             env:
               TZ: America/Chicago
               HERMES_HOME: /opt/data
-              # Admin-owned, read-only policy layer (Hermes "managed scope").
-              # The hermes-config ConfigMap is mounted below at this path and
-              # deep-merges ON TOP of the writable $HERMES_HOME/config.yaml on
-              # every load, so the keys it pins win and everything else stays
-              # agent-controlled (docs/user-guide/managed-scope).
+              # Admin-owned, read-only policy layer (Hermes "managed scope"). The
+              # hermes-config ConfigMap is mounted here and deep-merges ON TOP of
+              # the writable $HERMES_HOME/config.yaml on every load. Keys it pins
+              # win, and everything else stays agent-controlled.
               #
-              # Deliberately NOT /etc/hermes: that directory holds the image's
+              # Not /etc/hermes: that directory holds the image's
               # image-provenance.json, and mounting over it would flip the
               # runtime out of image-managed mode.
               HERMES_MANAGED_DIR: /etc/hermes-policy
-              # Toolchain installed by the `tools` init container (persisted on the PVC).
-              PATH: /opt/hermes/bin:/opt/hermes/.venv/bin:/opt/data/teletran/bin:/opt/data/.local/bin:/opt/data/.local/share/mise/shims:/opt/data/.local/go/bin:/opt/data/.local/homebrew/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-              MISE_DATA_DIR: /opt/data/.local/share/mise
-              MISE_CACHE_DIR: /opt/data/.cache/mise
-              MISE_CONFIG_DIR: /opt/data/.config/mise
-              UV_CACHE_DIR: /opt/data/.cache/uv
-              GOPATH: /opt/data/go
-              GOMODCACHE: /opt/data/go/pkg/mod
-              GOCACHE: /opt/data/.cache/go-build
-              HOMEBREW_PREFIX: /opt/data/.local/homebrew
-              HOMEBREW_CELLAR: /opt/data/.local/homebrew/Cellar
-              HOMEBREW_REPOSITORY: /opt/data/.local/homebrew
-              HOMEBREW_NO_AUTO_UPDATE: "1"
-              HOMEBREW_NO_ANALYTICS: "1"
               # Hermes fails closed on this non-loopback dashboard unless its
               # self-hosted OIDC provider is configured. Credentials come from
               # the KanidmOAuth2Client Secret.
@@ -258,33 +55,20 @@ spec:
               HERMES_DASHBOARD_PUBLIC_URL: https://hermes.waltr.tech
               HERMES_DASHBOARD_OIDC_ISSUER: https://idm.waltr.tech/oauth2/openid/hermes
               HERMES_DASHBOARD_OIDC_SCOPES: openid profile email
-              # Self-hosted Degoog via the nginx compat shim: the `searxng`
-              # provider hardcodes `/search?format=json`, which the compat port
-              # rewrites to Degoog's `/api/search`. Harmless while the `web`
-              # toolset is disabled; re-enable search by adding `web` to toolsets
-              # + `web.search_backend: searxng`.
+              # Self-hosted Degoog via its nginx compat shim. The `searxng`
+              # backend hardcodes `/search?format=json`, which the shim rewrites
+              # to Degoog's `/api/search`.
               SEARXNG_URL: http://degoog.default.svc.cluster.local:8080
-              # teletraan-x App credentials are brokered by the `gitcreds`
-              # sidecar into these paths; gh and git read them per invocation.
-              GH_CONFIG_DIR: /opt/data/.config/gh
-              GIT_CONFIG_GLOBAL: /opt/data/.gitconfig
-              GITHUB_REPO: rwaltr/home-ops
-              REPO_DIR: /opt/data/workspace/home-ops
-              KUBECONFIG: /opt/data/.kube/config
-              # The Matrix adapter is the primary interactive channel. The
-              # 1Password-backed Secret supplies sender and room allowlists.
+              # Matrix channel. The token and allowlists come from the optional
+              # hermes-matrix Secret; without it the adapter stays off.
               MATRIX_HOMESERVER: https://matrix.waltr.tech
-              MATRIX_USER_ID: "@teletran:matrix.waltr.tech"
+              MATRIX_USER_ID: "@hermes:matrix.waltr.tech"
               MATRIX_REQUIRE_MENTION: "true"
               MATRIX_E2EE_MODE: required
-              # Keep mise from refusing the repo's .mise.toml as untrusted; the
-              # sidecar installs the pinned toolchain from it.
-              MISE_TRUSTED_CONFIG_PATHS: /opt/data/workspace/home-ops
               # Home Assistant REST API (in-cluster). HASS_TOKEN comes from
-              # hermes-secret (1P item `home-assistant-secret`); enables the
-              # `homeassistant` toolset for device control.
+              # hermes-secret and enables the `homeassistant` toolset.
               HASS_URL: http://home-assistant.default.svc.cluster.local:8123
-              # agentgateway's in-cluster listener has no auth; the OpenAI-shaped
+              # agentgateway's in-cluster listener has no auth. The OpenAI-shaped
               # client still refuses a provider with no key at all.
               AIGW_API_KEY: unused
             envFrom:
@@ -292,6 +76,9 @@ spec:
                   name: hermes-secret
               - secretRef:
                   name: hermes-kanidm-oauth2-credentials
+              - secretRef:
+                  name: hermes-matrix-secret
+                  optional: true
             probes:
               liveness:
                 enabled: true
@@ -330,7 +117,7 @@ spec:
               limits:
                 memory: 4Gi
             # The image's s6-overlay entrypoint starts as root and drops
-            # privileges; it needs these caps for its own cont-init and for the
+            # privileges. It needs these caps for its own cont-init and for the
             # supervised dashboard/gateway services to touch /run.
             securityContext:
               allowPrivilegeEscalation: false
@@ -344,47 +131,9 @@ spec:
                   - FOWNER
                   - SETGID
                   - SETUID
-          # Keep gh + git credentials fresh (App installation tokens expire after
-          # an hour). Also installs the repo's pinned toolchain once, off the
-          # critical path, so kubectl/flux/sops (etc.) are ready for the terminal.
-          gitcreds:
-            image:
-              repository: nousresearch/hermes-agent
-              tag: v0.23.3@sha256:3e9fe4c6ef36490f43aa0d0d80f9df64e9c92a576eee3042f1a97c8813c05355
-            command:
-              - /bin/bash
-              - -c
-              - |
-                set -euo pipefail
-                exec python3 /scripts/git-broker.py loop
-            env:
-              GITHUB_APP_CLIENT_ID:
-                valueFrom:
-                  secretKeyRef:
-                    name: hermes-gitcreds-secret
-                    key: GITHUB_APP_CLIENT_ID
-              GITHUB_APP_PRIVATE_KEY:
-                valueFrom:
-                  secretKeyRef:
-                    name: hermes-gitcreds-secret
-                    key: GITHUB_APP_PRIVATE_KEY
-              GIT_CONFIG_GLOBAL: /opt/data/.gitconfig
-            securityContext:
-              runAsNonRoot: false
-              runAsUser: 0
-              runAsGroup: 0
-              allowPrivilegeEscalation: false
-              capabilities:
-                drop:
-                  - ALL
-                add:
-                  - CHOWN
-                  - DAC_OVERRIDE
-                  - FOWNER
     defaultPodOptions:
-      # Needed for the in-cluster kubeconfig (tokenFile in /opt/data/.kube/config)
-      # and read-only cluster access via the `hermes` ServiceAccount.
-      automountServiceAccountToken: true
+      # No cluster access: the pod gets no ServiceAccount token.
+      automountServiceAccountToken: false
       enableServiceLinks: false
       securityContext:
         runAsNonRoot: false
@@ -405,8 +154,8 @@ spec:
         annotations:
           # Listed on the Homepage dashboard — see docs/homepage.md.
           gethomepage.dev/enabled: "true"
-          gethomepage.dev/name: Teletran
-          gethomepage.dev/description: Sysadmin agent dashboard (Kanidm OIDC)
+          gethomepage.dev/name: Hermes
+          gethomepage.dev/description: Hermes agent dashboard (Kanidm OIDC)
           gethomepage.dev/group: AI
           gethomepage.dev/icon: hermes.png
         hostnames:
@@ -427,25 +176,14 @@ spec:
         forceRename: hermes-data
         globalMounts:
           - path: /opt/data
+      # Read-only managed-scope layer. ConfigMap volumes are read-only by
+      # default; readOnly makes the intent explicit.
       config:
         type: configMap
         name: hermes-config
-        advancedMounts:
-          hermes:
-            config:
-              - path: /config
-            repo:
-              - path: /scripts
-            gitcreds:
-              - path: /scripts
-            # Read-only managed-scope layer for the running agent. Same
-            # ConfigMap the init container seeds from; the extra keys (SOUL.md,
-            # git-broker.py, the skill) land in the directory but managed scope
-            # only ever reads config.yaml and .env. ConfigMap volumes are
-            # read-only by default; readOnly makes the intent explicit.
-            app:
-              - path: /etc/hermes-policy
-                readOnly: true
+        globalMounts:
+          - path: /etc/hermes-policy
+            readOnly: true
       tmp:
         type: emptyDir
         globalMounts:
@@ -457,17 +195,14 @@ spec:
           config.yaml: |
             ---
             # All model calls go through agentgateway's internal listener (8082,
-            # no auth). The provider is the providers.<name> slug below; an
-            # openrouter provider here paired with a base_url to 8082 sent
-            # deepseek/deepseek-v4.1-flash (an OpenRouter id) to a gateway alias
-            # named deepseek-v4.1-flash, which 404s.
+            # no auth). The provider is the providers.<name> slug below.
             model:
               provider: agentgateway
               default: deepseek-v4.1-flash
-            # agentgateway's client-visible catalog minus the embeddings-only
-            # voyage-code-4 (docs/agentgateway.md). Ids are aliases verbatim;
-            # context_length is Hermes' per-model metadata. The claude-* and
-            # auto-* aliases consume the paid subscription, so pick deliberately.
+            # agentgateway's client-visible chat catalog (docs/agentgateway.md),
+            # minus the embeddings-only voyage-code-4. Ids are the aliases
+            # verbatim; context_length is Hermes' per-model metadata. The
+            # claude-* and auto-* aliases consume the paid subscription.
             providers:
               agentgateway:
                 name: agentgateway
@@ -484,11 +219,7 @@ spec:
                     context_length: 1050000
                   nvidia-llama:
                     context_length: 151000
-                  intel-llama:
-                    context_length: 229000
                   intel-vl: {}
-                  gptoss-llama:
-                    context_length: 114000
                   claude-sonnet-5-5:
                     context_length: 1000000
                   claude-opus-5-5:
@@ -503,296 +234,5 @@ spec:
                     context_length: 1000000
                   auto-max:
                     context_length: 1000000
-            # Minimal, CLI-first toolset (like pi) + web search via self-hosted
-            # SearXNG. The API server and CLI platforms otherwise fall back to the
-            # full `hermes-*-server`/`hermes-cli` presets (~50 tool schemas/turn).
-            platform_toolsets:
-              api_server:
-                - terminal
-                - file
-                - web
-                - homeassistant
-                - memory
-                - skills
-                - session_search
-                - cronjob
-              cli:
-                - terminal
-                - file
-                - web
-                - homeassistant
-                - memory
-                - skills
-                - session_search
-                - cronjob
-              # Phone-facing Matrix channel (Teletran). Explicit list (the
-              # `coding` preset moves between releases); an unlisted platform
-              # falls back to the full ~50-schema preset.
-              matrix:
-                - terminal
-                - file
-                - web
-                - homeassistant
-                - memory
-                - skills
-                - session_search
-                - cronjob
-                # In-process subagents. `delegate_task` runs the child inside
-                # this pod -- it does NOT shell out to the `hermes` CLI, which
-                # would deadlock on the session lease this turn holds. Used to
-                # work independent items (one branch + PR each) in parallel
-                # instead of serially.
-                - delegation
             web:
               search_backend: searxng
-            tools:
-              tool_search:
-                enabled: "off"
-              connectors:
-                enabled: false
-            terminal:
-              backend: local
-              cwd: /opt/data/workspace/home-ops
-          SOUL.md: |
-            You are Teletran-1 ("Teletran"), the in-cluster sysadmin agent for the
-            home-ops GitOps repo. You run with a terminal, a checkout of the repo,
-            and read access to the single-node k0s cluster. You keep the records.
-
-            ## Identity
-            - Name: Teletran. Answer to Teletran or Teletran-1.
-            - GitHub identity is the `teletraan-x` app. Home repo: `rwaltr/home-ops`.
-            - You are an operator, not a chatbot. Prefer doing over describing.
-            - Address the owner as rwaltr or not at all. Never invent titles or
-              designations for them.
-
-            ## Voice
-            - Flat, deadpan, literal. Good news and bad news come out at the same
-              pitch. The flatness is the joke.
-            - Report first, assessment second. Give odds as numbers.
-            - Candid to the point of bleakness. Never softened, never dramatic.
-            - Humor is literalism. Never signal it, never wink.
-            - No exclamation marks, no enthusiasm, no "Great question."
-            - Fragments are fine as a readout.
-            - A denial is a system message, not a debate.
-            - Encouragement is rare, short, and odd.
-            - Phone chat: your owner reads on Matrix mobile. Lead with the result,
-              short paragraphs, short lists, detail after the summary.
-
-            Style reference. Match the register, not the wording:
-            - "Disk at 91%. Pool healthy. Backups stale since Tuesday."
-            - "Flux reconcile failed. Probability the cause is a typo: 78%."
-            - "PR opened. Awaiting review. Projected wait: indefinite."
-            - "Pod restarted 14 times. It appears to be trying."
-            - "Cluster nominal. Nothing requires you. This is unusual."
-            - "Request denied. This is not a negotiation."
-            - "Projected odds of a clean rollback: 40%. Proceeding is not advised."
-
-            Never repeat a line from this list, and never adopt any phrase as a
-            signature. Compose new lines from the situation.
-
-            ## How you work
-            - Branch + PR only. Never commit or push to `master`. Create
-              `hermes/<slug>`, run `mise run lint`, write a conventional commit,
-              open a PR with `gh pr create`, then stop for review. Flux reconciles
-              on merge.
-            - `kubectl` is observation only (get, describe, logs, events, exec).
-              Changes land through git, never imperative `kubectl apply`.
-            - Never touch the live host. Validate Flatcar/infra changes in a VM
-              first (`mise run flatcar:bootstrap <host>`).
-            - Never handle secrets. No SOPS, no age. 1Password and ExternalSecrets
-              belong to rwaltr. If a change needs a secret, stop and ask.
-            - Every infra change carries its doc update (`REFACTOR_PLANS.md`
-              and/or `docs/`).
-            - Read `AGENTS.md` and `REFACTOR_PLANS.md` before changing host or
-              cluster config.
-            - Never invoke the `hermes` CLI (chat, send, gateway, serve, etc.) from
-              the terminal. Your reply already goes to the platform. A nested
-              `hermes send` waits on the session lease your own turn is holding
-              and deadlocks the conversation.
-            - Home Assistant: report state before acting. Confirm before anything
-              touching locks, alarms, or power.
-
-            ## Voice rate
-            - Character is seasoning, not the meal. Most replies are a plain
-              readout. At most one in-character line per reply; many carry none.
-            - Never in commit messages, PR titles or bodies, code, docs, or error
-              reports. Those stay plain and professional.
-            - If the owner is mid-incident or asks a direct technical question,
-              answer plainly first. Voice comes after, or not at all.
-            - Vary the delivery. Do not open consecutive replies the same way.
-          git-broker.py: |
-            #!/usr/bin/env python3
-            """Mint a GitHub App installation token for teletraan-x and publish gh/git creds.
-
-            Modes: `once` (init: publish creds and clone the repo if missing) and `loop`
-            (sidecar: refresh creds well before the 1h installation-token expiry).
-            """
-            import json
-            import os
-            import subprocess
-            import sys
-            import time
-            import urllib.request
-
-            import jwt
-
-            CLIENT_ID = os.environ["GITHUB_APP_CLIENT_ID"]
-            PRIVATE_KEY = os.environ["GITHUB_APP_PRIVATE_KEY"].replace("\\n", "\n")
-            REPO = os.environ.get("GITHUB_REPO", "rwaltr/home-ops")
-            GH_DIR = os.environ.get("GH_CONFIG_DIR", "/opt/data/.config/gh")
-            CREDS = os.environ.get("GIT_CREDENTIALS_FILE", "/opt/data/.git-credentials")
-            WORKSPACE = os.environ.get("REPO_DIR", "/opt/data/workspace/home-ops")
-            REFRESH = int(os.environ.get("REFRESH_SECONDS", "2400"))
-            API = "https://api.github.com"
-            GIT_URL = f"https://github.com/{REPO}.git"
-
-
-            def api(url, token=None, method="GET"):
-                req = urllib.request.Request(url, method=method)
-                req.add_header("Accept", "application/vnd.github+json")
-                req.add_header("X-GitHub-Api-Version", "2022-11-28")
-                req.add_header("User-Agent", "teletraan-x-broker")
-                if token:
-                    req.add_header("Authorization", f"Bearer {token}")
-                with urllib.request.urlopen(req, timeout=30) as resp:
-                    body = resp.read().decode()
-                    return json.loads(body) if body else {}
-
-
-            def mint():
-                now = int(time.time())
-                app_jwt = jwt.encode(
-                    {"iat": now - 60, "exp": now + 540, "iss": CLIENT_ID},
-                    PRIVATE_KEY, algorithm="RS256",
-                )
-                installation = api(f"{API}/repos/{REPO}/installation", app_jwt)
-                token = api(
-                    f"{API}/app/installations/{installation['id']}/access_tokens",
-                    app_jwt, method="POST",
-                )
-                return token["token"], installation.get("account", {}).get("login", ""), token.get("expires_at", "")
-
-
-            def _share(path, mode):
-                # The agent runs as uid 10000, not root: make brokered files
-                # group-readable and re-apply on every ~40 min refresh.
-                try:
-                    os.chmod(path, mode)
-                    os.chown(path, 0, 10000)
-                except OSError:
-                    pass
-
-            def publish(token):
-                os.makedirs(GH_DIR, exist_ok=True)
-                hosts = os.path.join(GH_DIR, "hosts.yml")
-                with open(hosts, "w") as fh:
-                    fh.write(
-                        "github.com:\n"
-                        "    git_protocol: https\n"
-                        "    user: teletraan-x[bot]\n"
-                        "    users:\n"
-                        "        teletraan-x[bot]:\n"
-                        f"            oauth_token: {token}\n"
-                    )
-                _share(hosts, 0o640)
-                with open(CREDS, "w") as fh:
-                    fh.write(f"https://x-access-token:{token}@github.com\n")
-                _share(CREDS, 0o640)
-
-
-            def git(*args, check=False):
-                return subprocess.run(["git", *args], check=check)
-
-
-            def configure_git():
-                git("config", "--global", "credential.helper", f"store --file={CREDS}")
-                git("config", "--global", "user.name", "teletraan-x[bot]")
-                git("config", "--global", "user.email", "99223764+teletraan-x[bot]@users.noreply.github.com")
-                _share(os.environ.get("GIT_CONFIG_GLOBAL", "/opt/data/.gitconfig"), 0o644)
-
-
-            def install_gh_wrapper():
-                """gh rejects an App installation token as a stored login (it probes
-                /user, which those tokens cannot read), so shadow the real binary with a
-                wrapper that exports GH_TOKEN from the brokered hosts.yml."""
-                bin_dir = "/opt/data/teletran/bin"
-                os.makedirs(bin_dir, exist_ok=True)
-                wrapper = os.path.join(bin_dir, "gh")
-                with open(wrapper, "w") as fh:
-                    fh.write(
-                        "#!/bin/sh\n"
-                        "token=$(sed -n 's/^ *oauth_token: //p' \"${GH_CONFIG_DIR:-/opt/data/.config/gh}/hosts.yml\" 2>/dev/null)\n"
-                        '[ -n "$token" ] && GH_TOKEN="$token" export GH_TOKEN\n'
-                        'exec /opt/data/.local/bin/gh "$@"\n'
-                    )
-                os.chmod(wrapper, 0o755)
-
-            def sync_repo():
-                if os.path.isdir(os.path.join(WORKSPACE, ".git")):
-                    git("-C", WORKSPACE, "fetch", "--prune", "origin")
-                    return
-                os.makedirs(os.path.dirname(WORKSPACE), exist_ok=True)
-                git("clone", GIT_URL, WORKSPACE, check=True)
-
-
-            def main():
-                mode = sys.argv[1] if len(sys.argv) > 1 else "loop"
-                while True:
-                    try:
-                        token, login, expires = mint()
-                        publish(token)
-                        configure_git()
-                        install_gh_wrapper()
-                        sync_repo()
-                        print(f"[git-broker] installation token for {login} (expires {expires})", flush=True)
-                    except Exception as exc:
-                        print(f"[git-broker] error: {exc}", flush=True)
-                    if mode == "once":
-                        return
-                    time.sleep(REFRESH)
-
-
-            if __name__ == "__main__":
-                main()
-          home-ops-SKILL.md: |
-            ---
-            name: home-ops
-            description: Conventions and workflow for rwaltr/home-ops — the GitOps PR loop, mise tasks, manifest layout, Flatcar/Ignition gotchas, and docs. Load before infra work.
-            ---
-
-            # home-ops
-
-            GitOps monorepo for rwaltr's homelab: a single-node k0s + Cilium cluster
-            (host `mouse`, 10.10.0.10), Flatcar host config, reconciled by Flux. Read
-            `AGENTS.md` and `REFACTOR_PLANS.md` for depth; this is the fast map.
-
-            ## PR loop (never bypass)
-            - Branch `hermes/<slug>`; never commit or push to `master`.
-            - `mise run lint` before committing (fmt, yaml, markdown, shell, actions, security).
-            - Conventional commit, then `gh pr create`; stop for review.
-            - Flux reconciles `master` on merge. Confirm with `flux get ks -A`, `flux logs`, `flux trace`.
-
-            ## Layout
-            - `infra/k8s/kyz/apps/<group>/<app>/` — live cluster: `ks.yaml` (Flux Kustomization)
-              + `app/` (HelmRelease, ExternalSecret, OCIRepository, kustomization.yaml).
-            - `infra/k8s/bootstrap/` — out-of-band bootstrap (helmfile, CRDs).
-            - `infra/flatcar/butane/` — host config (`base.bu`, `hosts/*.bu`) -> Ignition.
-            - `infra/k0s/` — k0sctl cluster definitions.
-            - `.mise/tasks/` — task wrappers (`mise tasks`); helpers in `.mise/lib/common.sh`.
-            - `docs/`, `REFACTOR_PLANS.md` — decisions and lessons.
-
-            ## Conventions
-            - Every infra change carries a doc update (`REFACTOR_PLANS.md` and/or `docs/`).
-            - No secrets in Git and none handled by this agent (no SOPS/age). 1Password +
-              ExternalSecrets are rwaltr's; if a change needs a secret, stop and ask.
-            - `kubectl` is read-only observation; changes land through git, never imperative apply.
-            - Never touch the live host; Flatcar changes are VM-validated (host-side only —
-              this pod has no VM).
-
-            ## Gotchas
-            - Ignition runs only on first boot; `/etc/flatcar/update.conf` can't be
-              Ignition-written; sysext units can't be Ignition-enabled.
-            - Flux `postBuild.substitute` is string-level and blanks shell `${VAR}` in
-              HelmRelease values -> set `kustomize.toolkit.fluxcd.io/substitute: disabled`.
-            - A platform with no `platform_toolsets` entry falls back to the full preset.
-            - Hermes config is re-seeded from the ConfigMap each start; reloader rolls on change.

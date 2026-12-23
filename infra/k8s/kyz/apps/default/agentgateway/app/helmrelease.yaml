@@ -281,24 +281,12 @@ spec:
               apiKey: ${DANMANNERS_LLM_API_KEY}
               baseUrl: https://llm.cloud.danmanners.com/v1
               model: nvidia-llama
-          - name: intel-llama
-            provider: openAI
-            params:
-              apiKey: ${DANMANNERS_LLM_API_KEY}
-              baseUrl: https://llm.cloud.danmanners.com/v1
-              model: intel-llama
           - name: intel-vl
             provider: openAI
             params:
               apiKey: ${DANMANNERS_LLM_API_KEY}
               baseUrl: https://llm.cloud.danmanners.com/v1
               model: intel-vl
-          - name: gptoss-llama
-            provider: openAI
-            params:
-              apiKey: ${DANMANNERS_LLM_API_KEY}
-              baseUrl: https://llm.cloud.danmanners.com/v1
-              model: gptoss-llama
           # --- cliproxyapi: subscription accounts as OpenAI-compatible models ---
           # The service is cluster-internal; the key is the one Terraform minted,
           # held only by this pod's env.
@@ -358,7 +346,7 @@ spec:
             provider: openAI
             requestHeaders:
               set:
-                x-opencode-session: teletran-agentgateway
+                x-opencode-session: agentgateway
             params:
               apiKey: ${OPENCODE_GO_API_KEY}
               baseUrl: https://opencode.ai/inference/go/openai/v1
@@ -384,7 +372,7 @@ spec:
             visibility: internal
             requestHeaders:
               set:
-                x-opencode-session: teletran-agentgateway
+                x-opencode-session: agentgateway
             params:
               apiKey: ${OPENCODE_GO_API_KEY}
               baseUrl: https://opencode.ai/inference/go/openai/v1
@@ -416,7 +404,7 @@ spec:
             visibility: internal
             requestHeaders:
               set:
-                x-opencode-session: teletran-agentgateway
+                x-opencode-session: agentgateway
             params:
               apiKey: ${OPENCODE_GO_API_KEY}
               baseUrl: https://opencode.ai/inference/go/openai/v1
@@ -433,7 +421,7 @@ spec:
             visibility: internal
             requestHeaders:
               set:
-                x-opencode-session: teletran-agentgateway
+                x-opencode-session: agentgateway
             params:
               apiKey: ${OPENCODE_GO_API_KEY}
               baseUrl: https://opencode.ai/inference/go/openai/v1

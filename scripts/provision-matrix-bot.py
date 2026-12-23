@@ -125,7 +125,7 @@ def provision(homeserver: str, username: str, registration_secret: bytes) -> tup
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("username", help="bot account localpart, e.g. teletran")
+    parser.add_argument("username", help="bot account localpart, e.g. hermes")
     parser.add_argument("--homeserver", default=DEFAULT_HOMESERVER)
     parser.add_argument("--namespace", default=DEFAULT_NAMESPACE)
     parser.add_argument("--secret", default=DEFAULT_SECRET)

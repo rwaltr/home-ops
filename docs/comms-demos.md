@@ -112,7 +112,7 @@ signing secret directly from Kubernetes. It never prints that secret or the
 throwaway password:
 
 ```bash
-./scripts/provision-matrix-bot.py teletran
+./scripts/provision-matrix-bot.py hermes
 ./scripts/provision-matrix-bot.py rwaltr-agent
 ./scripts/provision-matrix-bot.py wife-agent
 ```
@@ -135,8 +135,8 @@ client adapter or extension is currently installed for pi; a future surface
 would use a normal user token like Hermes.
 
 After the Secret exists, create a non-admin bot account and store the returned
-access token in the appropriate 1Password item (for Hermes, add
-`matrix_access_token` to `hermes`; wiring the adapter is a separate change):
+access token in the appropriate 1Password item (for Hermes, the
+`access_token` field of `hermes-matrix`):
 
 ```bash
 REGISTRATION_SHARED_SECRET=$(kubectl -n default get secret matrix-secret \
@@ -173,8 +173,8 @@ can create administrator accounts and must remain with the operator.
 
 ## Hermes integration
 
-Hermes uses Matrix as its primary chat platform. GitOps deploys `hermes`, which
-runs the Teletran sysadmin agent with its own bot identity.
+Hermes uses Matrix as a chat platform. GitOps deploys `hermes` with the bot
+identity `@hermes:matrix.waltr.tech`.
 
 The bot needs its own access token plus `MATRIX_ALLOWED_USERS` and
 `MATRIX_ALLOWED_ROOMS`. Keep the room list narrow. Hermes treats direct messages

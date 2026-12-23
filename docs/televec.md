@@ -1,6 +1,6 @@
 # Televec
 
-Televec is the in-cluster sysadmin agent that replaces Teletran (Hermes). It takes
+Televec is the in-cluster sysadmin agent that replaced Teletran (formerly on Hermes). It takes
 work from Forgejo issues, Alertmanager, Matrix, and its own Schedules. The design
 lives in the `televec` repo on Forgejo (`rwaltr/televec`: `SPEC.md`, `GLOSSARY.md`,
 `docs/adr/`). This repo holds only the deployment.
@@ -61,7 +61,7 @@ How each one was made, to repeat if needed:
 
 Two RBAC tiers (televec SPEC §7):
 
-- **Default**, ServiceAccount `televec`: the Hermes RBAC copied unchanged. That is
+- **Default**, ServiceAccount `televec`: the former Teletran (Hermes) RBAC copied unchanged. That is
   read access, `pods/log`, CRD reads, and `delete` on pods and Jobs.
 - **Break-glass**, ServiceAccount `televec-breakglass`: `patch` on Flux
   Kustomizations and HelmReleases, and on Deployments, StatefulSets and
@@ -178,13 +178,10 @@ Sign out at `/logout`.
 - Unset `OTEL_EXPORTER_OTLP_ENDPOINT` and `TELEVEC_METRICS_PORT` to turn it off.
   Rescue mode never starts it. A down Tempo only logs, at most once a minute.
 
-## Cutover from Hermes
+## Cutover from Teletran
 
-Televec and Hermes run side by side until validation passes (televec SPEC §13).
-Then:
-
-1. Scale `hermes` to 0. Keep `hermes-data` for 30 days.
-2. Mark `docs/hermes-agent.md` as superseded.
+Done 2026-12-23. Hermes no longer runs Teletran. It stays as a general-purpose
+agent with no repo, GitHub App or cluster access (`docs/hermes-agent.md`).
 
 ## Known limits
 

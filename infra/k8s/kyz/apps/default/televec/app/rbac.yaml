@@ -1,5 +1,5 @@
 ---
-# Default tier for Televec: the Hermes (Teletran) RBAC copied unchanged, per
+# Default tier for Televec: the former Teletran RBAC copied unchanged, per
 # televec SPEC §7. Read-only cluster access. The `view` ClusterRole covers most
 # resources but deliberately omits pods/log, which is the single most useful
 # thing for debugging, so add it explicitly. No write verbs anywhere.

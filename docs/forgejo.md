@@ -65,9 +65,8 @@ GitHub had **no** branch protection before the cutover, so nothing was replaced.
   are dismissed, and nobody may push directly. Site admins can still force a
   merge, which the API exposes as `force_merge`. The push mirror is not
   affected.
-- Hermes still holds the `teletraan-x` GitHub App. The rulesets reject its
-  GitHub pushes. It moves to a Forgejo bot account with a static token, as a
-  write collaborator and **not** an admin, so branch protection binds it.
+- Hermes no longer holds the `teletraan-x` GitHub App (Teletran retired
+  2026-12-23). Renovate still mints tokens from it.
 - The GitHub PRs from before the cutover were imported to Forgejo. Close the
   GitHub copies.
 

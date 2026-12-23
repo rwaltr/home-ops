@@ -25,7 +25,7 @@ a second web surface on a homelab box buys nothing.
 Each provider is an OAuth account. The browser authorises it once; the proxy
 receives a token pair, stores it in `oauth.auth-dir` (`/data/.cli-proxy-api`, on
 the PVC) and refreshes it from then on. `pods/exec` is deliberately absent from
-Teletran's RBAC, so this is rwaltr's to run.
+the agents' RBAC, so this is rwaltr's to run.
 
 **`--config` is required.** The flag defaults to an empty string upstream
 (`DefaultConfigPath = ""`), and the login subcommand loads the config to resolve

@@ -28,10 +28,10 @@ Everything that used to point at `litellm.default.svc.cluster.local:4000` now po
 at **8082, the unauthenticated in-cluster listener** — same trust boundary as before,
 since every one of them shared litellm's master key:
 
-| Consumer    | Model         | Env                         |
-| ----------- | ------------- | --------------------------- |
-| `hermes`    | local aliases | `providers.agentgateway`    |
-| `paperless` | `intel-vl`    | `PAPERLESS_AI_LLM_ENDPOINT` |
+| Consumer    | Model            | Env                         |
+| ----------- | ---------------- | --------------------------- |
+| `hermes`    | all chat aliases | `providers.agentgateway`    |
+| `paperless` | `intel-vl`       | `PAPERLESS_AI_LLM_ENDPOINT` |
 
 8082 wants no key, so the in-cluster callers on that listener carry a placeholder
 (`unused`) rather than a Secret — the OpenAI-shaped clients refuse to run without one.
@@ -53,15 +53,15 @@ no key ever appears in the ConfigMap or in git. Three keys are wired this way:
 
 | Env                      | Source                                             |
 | ------------------------ | -------------------------------------------------- |
-| `OPENROUTER_API_KEY`     | `hermes-secret` — the sysadmin agent's key         |
+| `OPENROUTER_API_KEY`     | `hermes-secret` — 1P `OpenRouter API Key`          |
 | `DANMANNERS_LLM_API_KEY` | 1P `llm.cloud.danmanners.com` / `credential`       |
 | `CLIPROXYAPI_API_KEY`    | 1P `cliproxyapi` / `password`, minted by Terraform |
 
 ## Models
 
 `deepseek-v4.1-flash`, `qwen3.8-omni-flash`, `gpt-5.6-luna` (OpenRouter) and
-`voyage-code-4` (embeddings, for kritika's index); `nvidia-llama`, `intel-llama`,
-`intel-vl`, `gptoss-llama` (Manners' gateway); `go/deepseek-v4.1-flash` (OpenCode Go);
+`voyage-code-4` (embeddings, for kritika's index); `nvidia-llama`, `intel-vl`
+(Manners' gateway); `go/deepseek-v4.1-flash` (OpenCode Go);
 and three subscription aliases that resolve through cliproxyapi to the account logged
 in there — `claude-sonnet-5-5`, `claude-opus-5-5`, `claude-haiku-5-5`. Each alias is
 the upstream id verbatim, so a response always names the model that answered.
@@ -75,17 +75,15 @@ these gateway aliases provide the same tier choices to other clients.
 Where each one really runs matters more than the alias, because it decides whether a
 request leaves the house and whether it is billed:
 
-| Alias                 | Backend       | Notes                                                                  |
-| --------------------- | ------------- | ---------------------------------------------------------------------- |
-| `deepseek-v4.1-flash` | OpenRouter    | Cloud, billed. The sysadmin Hermes fallback and phone-client default.  |
-| `qwen3.8-omni-flash`  | OpenRouter    | Cloud. **Vision + audio + video.**                                     |
-| `gpt-5.6-luna`        | OpenRouter    | Cloud. **Vision**; 404s on a video part.                               |
-| `voyage-code-4`       | OpenRouter    | Cloud. Embeddings, 1024 dims. Not on any client's allow-list.          |
-| `nvidia-llama`        | Dan's gateway | Self-hosted `inkling-2-mini` (vLLM), 151k context. Best local pick.    |
-| `intel-llama`         | Dan's gateway | Self-hosted Llama on Intel hardware, 229k context. PARKED on his side. |
-| `intel-vl`            | Dan's gateway | **Vision**: Qwen3-VL-8B on an Intel Arc. Paperless + Immich use it.    |
-| `gptoss-llama`        | Dan's gateway | Self-hosted `gpt-oss-20b-f16`, 114k context.                           |
-| `claude-*-5-5`        | cliproxyapi   | The paid subscription. `pi` only — see the allow-lists below.          |
+| Alias                 | Backend       | Notes                                                                      |
+| --------------------- | ------------- | -------------------------------------------------------------------------- |
+| `deepseek-v4.1-flash` | OpenRouter    | Cloud, billed. The Hermes default and phone-client default.                |
+| `qwen3.8-omni-flash`  | OpenRouter    | Cloud. **Vision + audio + video.**                                         |
+| `gpt-5.6-luna`        | OpenRouter    | Cloud. **Vision**; 404s on a video part.                                   |
+| `voyage-code-4`       | OpenRouter    | Cloud. Embeddings, 1024 dims. Not on any client's allow-list.              |
+| `nvidia-llama`        | Dan's gateway | Self-hosted `inkling-2-mini` (vLLM), 151k context. Best local pick.        |
+| `intel-vl`            | Dan's gateway | **Vision**: Qwen3-VL-8B on an Intel Arc. Paperless + Immich use it.        |
+| `claude-*-5-5`        | cliproxyapi   | The paid subscription. `pi` (and 8082 callers such as Hermes) — see below. |
 
 The two OpenRouter vision aliases exist for photo/video intake (the walkthrough-to-CSV route). Both read image barcodes well enough to be useful but
 not perfectly: on a 49-frame test, each produced one ISBN-13 whose check digit did
@@ -97,7 +95,8 @@ video pass to supply ISBNs — rationale and numbers in `REFACTOR_PLANS.md`.
 
 A shared LiteLLM proxy at `https://llm.cloud.danmanners.com/v1`, reached with its own
 outbound key (1P `llm.cloud.danmanners.com` / `credential`). It exposes ~28 models;
-only the four backed by hardware on his network are aliased here — the rest of his
+only the two backed by working hardware on his network are aliased here (`intel-llama`
+and `gptoss-llama` were removed 2026-12-23: both returned 500 from his side) — the rest of his
 catalog is cloud-backed and proxying it would just be a second hop to
 OpenRouter/Z.ai.
 

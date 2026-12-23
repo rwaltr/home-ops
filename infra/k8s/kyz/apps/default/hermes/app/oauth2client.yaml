@@ -1,5 +1,5 @@
 ---
-# Kanidm OIDC client for Teletran's dashboard. Login is limited to the
+# Kanidm OIDC client for Hermes' dashboard. Login is limited to the
 # hermes_admins group (identity/resources). Not idm_admins: that built-in group
 # holds only the operator account, so no person would get a token.
 apiVersion: kaniop.rs/v1beta1
