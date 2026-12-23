@@ -68,6 +68,14 @@ The callback URL is `/auth/callback` on the hostname. The HTTPRoute attaches onl
 to `envoy-internal`, so the hostname is not published externally. Kanidm provides
 the authorization and token endpoints at `https://idm.waltr.tech`.
 
+## Models
+
+Teletran calls agentgateway's internal listener (8082) as the `agentgateway`
+provider. The managed config lists every client-visible chat alias with its
+`context_length`, and the default is `deepseek-v4.1-flash`. The
+embeddings-only `voyage-code-4` alias is excluded. The `claude-*` and `auto-*`
+aliases consume the paid subscription; pick them deliberately.
+
 ## Deployment layout
 
 ### Sysadmin agent
