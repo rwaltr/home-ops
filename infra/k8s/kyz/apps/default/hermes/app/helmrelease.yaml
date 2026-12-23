@@ -30,7 +30,7 @@ spec:
           app:
             image:
               repository: nousresearch/hermes-agent
-              tag: v0.23.3@sha256:3e9fe4c6ef36490f43aa0d0d80f9df64e9c92a576eee3042f1a97c8813c05355
+              tag: v1.1.0@sha256:33935c28e77a282086c6e976adb9887221b846fa7f8ef775a93b8b5d47f0c84e
             args:
               - gateway
               - run
@@ -46,13 +46,11 @@ spec:
               # image-provenance.json, and mounting over it would flip the
               # runtime out of image-managed mode.
               HERMES_MANAGED_DIR: /etc/hermes-policy
-              # Hermes fails closed on this non-loopback dashboard unless its
-              # self-hosted OIDC provider is configured. Credentials come from
-              # the KanidmOAuth2Client Secret.
-              HERMES_DASHBOARD: "true"
-              HERMES_DASHBOARD_HOST: 0.0.0.0
-              HERMES_DASHBOARD_PORT: &dashboardPort 9119
-              HERMES_DASHBOARD_PUBLIC_URL: https://hermes.waltr.tech
+              # Webapp sign-in. The gateway's Webapp (config.yaml `webapp:`)
+              # fails closed on a non-loopback bind unless a provider is set.
+              # The self-hosted OIDC client ID and secret come from the
+              # KanidmOAuth2Client Secret. The legacy dashboard (9119) is off:
+              # upstream deprecated it in v1.0.
               HERMES_DASHBOARD_OIDC_ISSUER: https://idm.waltr.tech/oauth2/openid/hermes
               HERMES_DASHBOARD_OIDC_SCOPES: openid profile email
               # Self-hosted Degoog via its nginx compat shim. The `searxng`
@@ -86,7 +84,9 @@ spec:
                 spec:
                   httpGet:
                     path: /api/health
-                    port: *dashboardPort
+                    # The Webapp port. config.yaml `webapp.port` sets the listener
+                    # and must match.
+                    port: &webappPort 9120
                   periodSeconds: 30
                   timeoutSeconds: 5
                   failureThreshold: 5
@@ -96,7 +96,7 @@ spec:
                 spec:
                   httpGet:
                     path: /api/health
-                    port: *dashboardPort
+                    port: *webappPort
                   periodSeconds: 10
                   timeoutSeconds: 5
                   failureThreshold: 5
@@ -106,7 +106,7 @@ spec:
                 spec:
                   httpGet:
                     path: /api/health
-                    port: *dashboardPort
+                    port: *webappPort
                   periodSeconds: 10
                   timeoutSeconds: 5
                   failureThreshold: 60
@@ -148,14 +148,14 @@ spec:
         controller: hermes
         ports:
           http:
-            port: *dashboardPort
+            port: *webappPort
     route:
       app:
         annotations:
           # Listed on the Homepage dashboard — see docs/homepage.md.
           gethomepage.dev/enabled: "true"
           gethomepage.dev/name: Hermes
-          gethomepage.dev/description: Hermes agent dashboard (Kanidm OIDC)
+          gethomepage.dev/description: Hermes agent Webapp (Kanidm OIDC)
           gethomepage.dev/group: AI
           gethomepage.dev/icon: hermes.png
         hostnames:
@@ -166,7 +166,7 @@ spec:
         rules:
           - backendRefs:
               - name: hermes
-                port: *dashboardPort
+                port: *webappPort
     persistence:
       data:
         type: persistentVolumeClaim
@@ -236,3 +236,18 @@ spec:
                     context_length: 1000000
             web:
               search_backend: searxng
+            # The gateway serves the Webapp (Hermes Desktop in a browser).
+            # host 0.0.0.0 so the Service can reach it; public_url builds the
+            # https OIDC callback behind envoy-internal, which terminates TLS.
+            webapp:
+              enabled: true
+              host: 0.0.0.0
+              port: 9120
+              public_url: https://hermes.waltr.tech
+            dashboard:
+              # Trust X-Forwarded-Proto/For from envoy-internal. The pod CIDR,
+              # because envoy's pod IP changes on reschedule.
+              trusted_proxies:
+                - 10.244.0.0/24
+              oauth:
+                provider: self-hosted
