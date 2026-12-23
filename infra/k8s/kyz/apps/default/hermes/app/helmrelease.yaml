@@ -456,25 +456,53 @@ spec:
         data:
           config.yaml: |
             ---
+            # All model calls go through agentgateway's internal listener (8082,
+            # no auth). The provider is the providers.<name> slug below; an
+            # openrouter provider here paired with a base_url to 8082 sent
+            # deepseek/deepseek-v4.1-flash (an OpenRouter id) to a gateway alias
+            # named deepseek-v4.1-flash, which 404s.
             model:
-              provider: openrouter
-              default: deepseek/deepseek-v4.1-flash
-            # Self-hosted models via agentgateway's internal listener (8082, no
-            # auth). Not the default — pick with `hermes model` or `hermes fallback
-            # add`. SemIf-style decisions: max_tokens=1 + logprobs=true +
-            # top_logprobs=20, read option odds off the first token.
+              provider: agentgateway
+              default: deepseek-v4.1-flash
+            # agentgateway's client-visible catalog minus the embeddings-only
+            # voyage-code-4 (docs/agentgateway.md). Ids are aliases verbatim;
+            # context_length is Hermes' per-model metadata. The claude-* and
+            # auto-* aliases consume the paid subscription, so pick deliberately.
             providers:
               agentgateway:
                 name: agentgateway
                 base_url: http://agentgateway.default.svc.cluster.local:8082/v1
                 key_env: AIGW_API_KEY
                 models:
+                  deepseek-v4.1-flash:
+                    context_length: 1000000
+                  go/deepseek-v4.1-flash:
+                    context_length: 1000000
+                  qwen3.8-omni-flash:
+                    context_length: 1000000
+                  gpt-5.6-luna:
+                    context_length: 1050000
                   nvidia-llama:
                     context_length: 151000
                   intel-llama:
                     context_length: 229000
+                  intel-vl: {}
                   gptoss-llama:
                     context_length: 114000
+                  claude-sonnet-5-5:
+                    context_length: 1000000
+                  claude-opus-5-5:
+                    context_length: 1000000
+                  claude-haiku-5-5:
+                    context_length: 1000000
+                  auto-quick:
+                    context_length: 1000000
+                  auto-work:
+                    context_length: 1000000
+                  auto-deep:
+                    context_length: 1000000
+                  auto-max:
+                    context_length: 1000000
             # Minimal, CLI-first toolset (like pi) + web search via self-hosted
             # SearXNG. The API server and CLI platforms otherwise fall back to the
             # full `hermes-*-server`/`hermes-cli` presets (~50 tool schemas/turn).
