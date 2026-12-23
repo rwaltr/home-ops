@@ -126,7 +126,9 @@ kubectl -n default exec deploy/televec -- televec rescue off
 ```
 
 Rescue mode turns off Intake, Schedules, Matrix, the PR loop and break-glass. The
-liveness probe runs `televec status`, so a wedged daemon gets restarted.
+liveness probe hits `/healthz` and startup hits `/readyz` on the status port, so a
+wedged daemon gets restarted. `televec status` and `televec tui` go over the TUI
+socket instead; its snapshot frame is capped at 64 KiB.
 
 ## Outcomes and self-improvement
 

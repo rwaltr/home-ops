@@ -102,24 +102,30 @@ spec:
               - secretRef:
                   name: televec-secret
             probes:
-              # `televec status` round-trips the TUI socket, so it fails if the
-              # daemon is wedged, not only if the process is gone.
-              liveness: &probe
+              # The HTTP health endpoints on the status port are in the same Node
+              # process as the daemon, so a wedged event loop fails them too. The
+              # old `exec: televec status` probe round-tripped the TUI socket, whose
+              # snapshot reply is capped at 64 KiB and grows past it as Cases pile up
+              # (docs/televec.md). /readyz answers 503 until the harness is open.
+              liveness:
                 enabled: true
                 custom: true
                 spec:
-                  exec:
-                    command: [televec, status]
+                  httpGet:
+                    path: /healthz
+                    port: *statusPort
                   periodSeconds: 30
                   timeoutSeconds: 10
                   failureThreshold: 5
               readiness:
                 enabled: false
               startup:
-                <<: *probe
+                enabled: true
+                custom: true
                 spec:
-                  exec:
-                    command: [televec, status]
+                  httpGet:
+                    path: /readyz
+                    port: *statusPort
                   periodSeconds: 5
                   timeoutSeconds: 10
                   failureThreshold: 60
