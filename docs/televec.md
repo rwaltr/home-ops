@@ -132,13 +132,16 @@ socket instead; its snapshot frame is capped at 64 KiB.
 
 ## Outcomes and self-improvement
 
-Every Case closes with a verdict (televec ADR 0009): succeeded, partial, failed, no_action or handed_off.
+Every Case closes with a verdict (televec ADR 0009, ADR 0012): succeeded, partial, failed or no_action. "Needs the Owner" is failed, with the step named.
 
+- **Closing:** `case_close` records a verdict. The host closes the Case after the answer. A Matrix or web Case stays open until you have been quiet for 2h, so a reply just continues it. A 👍/👎 closes it at once. The host refuses a close while a follow-up or PR wait is pending, and a success whose summary hedges.
+- **Never silence:** an empty or `NO_REPLY` answer to your message goes back to the run once. If it is still empty, you get a notice. A run that fails (a model error, a refused key) posts a notice on the next 15-minute tick and pages through `TelevecRunsFailing` / `TelevecModelAuthFailing`.
+- **Alert Cases:** a re-fire of the same alert (alertname, namespace, workload) joins its open Case. A finding posts to the Home room as an `m.notice`, which Element does not notify for by default. Nothing new: no post.
 - **Grading:** Televec reports its own verdict with `case_close`. Host evidence lowers a hopeful verdict to failed: a failed PR loop, or the same alert firing again within 24h. React 👍 or 👎 on a Case's final Matrix answer to override both. Televec confirms with 📝.
 - **Follow-ups:** `followup_schedule` reopens a Case later with a note, for checks that need time.
 - **Daily review (07:30):** reads unreviewed failed, partial and vetoed verdicts. It fixes causes with `memory_update`, or with one PR to `rwaltr/televec` that touches only `skills/**`. Such a PR merges on kritika's approval, because kritika is an admin collaborator on that repo. Merged skills go live from `/data/skills` without a new image. The review posts its report to the Home room.
 - **Answers reach their source:** a Forgejo issue Case posts its final answer as an issue comment, unless it already commented there.
-- **Idle pokes:** every 15 minutes, an open Case idle for 1h that waits on nothing gets a check-in: continue, schedule a follow-up, or close. After 2 unanswered check-ins, the host closes it as partial.
+- **Idle pokes:** every 15 minutes, an open Case idle for 1h that waits on nothing gets a check-in: continue, schedule a follow-up, or close. When your last message has no answer, the check-in comes after 10 min. After 2 unanswered check-ins, the host closes it as partial.
 - **Idle Cases:** `case-sweep` closes Cases idle for 7 days. One without a verdict closes as partial.
 - **Grade from the status page:** open a Case at `televec.waltr.tech/case/<id>` and press 👍 Succeeded, 〰️ Partial or 👎 Failed. This works for Cases whose answer never reached Matrix. Grading an open Case closes it.
 - **Follow-up from the status page:** on a Case view, write the reason and pick when: now, 1h, 4h, 24h or 3 days. Televec gets your reason verbatim. "Now" reopens the Case, or steers it if it is running. The answer goes to the Case's Matrix thread or issue, else the Home room. Each pending follow-up has a Cancel button.
@@ -170,7 +173,10 @@ Sign out at `/logout`.
   NetworkPolicy admits only Prometheus on that port. Series: `pi_ai_*` (model
   requests, latency, tokens, cost per real provider), `pi_durable_*` (phases,
   tasks, reports), and `televec_*` (cases opened/resolved, model fallback, tool
-  calls, PR loop outcomes, intake deliveries).
+  calls, PR loop outcomes, intake deliveries, run failures, model auth failures,
+  answer-gate retries, refused closes, review findings by failure class).
+- Alerts: `prometheusrule.yaml` pages on `TelevecModelAuthFailing` (a refused key
+  for 15 min) and `TelevecRunsFailing` (3 runs without an answer in an hour).
 - Traces: OTLP/HTTP to `tempo.o11y:4318`, service `televec`. One trace per
   submission, with model calls and tool calls nested under it.
 - Content-free by design: the daemon drops provider error text and any attribute

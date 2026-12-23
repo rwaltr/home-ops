@@ -53,7 +53,7 @@ spec:
           app:
             image:
               repository: git.waltr.tech/rwaltr/televec
-              tag: sha-ac8c91b49e0d096599530a43d98b093a0d073d38@sha256:731261014672f04c8de2a0673a177bf25cbd84a36cc16bee27e0d02fedb1b676
+              tag: sha-16daab5a36ddb92296f3437f87c85fea338be1e1@sha256:f37fa79d716b71e90136398ab43a7d567bc30c3cc9cb25337037196464e82b41
               # Forgejo outage: a restart reuses the cached image (ADR 0004).
               pullPolicy: IfNotPresent
             args:

@@ -1,0 +1,39 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/prometheusrule_v1.json
+#
+# Televec's own failure modes that it cannot report itself (televec ADR 0012).
+#
+# Audit 2026-12-24: the OpenRouter fallback key expired on 2026-12-18. For six days
+# every fallback request returned `401 API key expired`. 29 Case inputs ended with no
+# answer, and no one was told. The daemon now counts both conditions. These rules page
+# the Owner when Televec's own model path is broken, because then Televec cannot.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: televec-rules
+spec:
+  groups:
+    - name: televec.rules
+      rules:
+        - alert: TelevecModelAuthFailing
+          # A refused credential fails every request on that path until a human rotates it.
+          expr: sum by (televec_path) (increase(televec_model_auth_failures_total[30m])) > 0
+          for: 15m
+          annotations:
+            summary: >-
+              Televec's model provider refused its credential on the {{ $labels.televec_path }} path for 15 minutes.
+              Fix: rotate 1Password `home-ops` item `OpenRouter API Key`, field `credential` (openrouter path), or the
+              agentgateway key. Then force-sync ExternalSecret `televec` and restart `deploy/televec`.
+          labels:
+            # AlertmanagerConfig routes only severity=critical to Pushover.
+            severity: critical
+        - alert: TelevecRunsFailing
+          # One failed run is noise (a provider blip). Three in an hour means Cases are going unanswered.
+          expr: sum(increase(televec_run_failures_total[1h])) >= 3
+          for: 5m
+          annotations:
+            summary: >-
+              Televec ended {{ $value | humanize }} runs without an answer in the last hour. Read the reason label
+              (`televec_run_failures_total`) and the pod log. A `model_error` streak is usually the provider or its key.
+          labels:
+            severity: critical
