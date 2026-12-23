@@ -175,8 +175,8 @@ Sign out at `/logout`.
   tasks, reports), and `televec_*` (cases opened/resolved, model fallback, tool
   calls, PR loop outcomes, intake deliveries, run failures, model auth failures,
   answer-gate retries, refused closes, review findings by failure class).
-- Alerts: `prometheusrule.yaml` pages on `TelevecModelAuthFailing` (a refused key
-  for 15 min) and `TelevecRunsFailing` (3 runs without an answer in an hour).
+- Alerts: `prometheusrule.yaml` pages on `TelevecModelAuthFailing` (a key refused
+  at least once in 6h) and `TelevecRunsFailing` (3 runs without an answer in an hour).
 - Traces: OTLP/HTTP to `tempo.o11y:4318`, service `televec`. One trace per
   submission, with model calls and tool calls nested under it.
 - Content-free by design: the daemon drops provider error text and any attribute

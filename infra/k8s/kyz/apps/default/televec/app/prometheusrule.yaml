@@ -17,11 +17,13 @@ spec:
       rules:
         - alert: TelevecModelAuthFailing
           # A refused credential fails every request on that path until a human rotates it.
-          expr: sum by (televec_path) (increase(televec_model_auth_failures_total[30m])) > 0
-          for: 15m
+          # The counter moves only when a request uses the path, and the fallback may run a few
+          # times a day. So this checks "refused at least once in 6h", not "refused right now":
+          # one refusal keeps it firing for 6h, long enough to rotate the key.
+          expr: sum by (televec_path) (increase(televec_model_auth_failures_total[6h])) > 0
           annotations:
             summary: >-
-              Televec's model provider refused its credential on the {{ $labels.televec_path }} path for 15 minutes.
+              Televec's model provider refused its credential on the {{ $labels.televec_path }} path at least once in the last 6h.
               Fix: rotate 1Password `home-ops` item `OpenRouter API Key`, field `credential` (openrouter path), or the
               agentgateway key. Then force-sync ExternalSecret `televec` and restart `deploy/televec`.
           labels:
