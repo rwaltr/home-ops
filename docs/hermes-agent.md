@@ -17,8 +17,9 @@ The retirement removed:
   ExternalSecret) and the repo checkout
 - the in-cluster kubeconfig and every `hermes-*` ClusterRole and binding
 
-Renovate still uses the `teletraan-x` GitHub App (`docs/renovate.md`). The
-Teletran state on `hermes-data` was cleared in place. Earlier kopiur snapshots of
+Renovate still uses the `teletraan-x` GitHub App (`docs/renovate.md`). The PVC
+`hermes-data` is kept. Its Teletran state is cleared in place after this change
+deploys (scale to 0, empty `/opt/data`, scale up). Earlier kopiur snapshots of
 the PVC still hold it.
 
 ## Image

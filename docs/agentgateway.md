@@ -75,15 +75,15 @@ these gateway aliases provide the same tier choices to other clients.
 Where each one really runs matters more than the alias, because it decides whether a
 request leaves the house and whether it is billed:
 
-| Alias                 | Backend       | Notes                                                                 |
-| --------------------- | ------------- | --------------------------------------------------------------------- |
-| `deepseek-v4.1-flash` | OpenRouter    | Cloud, billed. The sysadmin Hermes fallback and phone-client default. |
-| `qwen3.8-omni-flash`  | OpenRouter    | Cloud. **Vision + audio + video.**                                    |
-| `gpt-5.6-luna`        | OpenRouter    | Cloud. **Vision**; 404s on a video part.                              |
-| `voyage-code-4`       | OpenRouter    | Cloud. Embeddings, 1024 dims. Not on any client's allow-list.         |
-| `nvidia-llama`        | Dan's gateway | Self-hosted `inkling-2-mini` (vLLM), 151k context. Best local pick.   |
-| `intel-vl`            | Dan's gateway | **Vision**: Qwen3-VL-8B on an Intel Arc. Paperless + Immich use it.   |
-| `claude-*-5-5`        | cliproxyapi   | The paid subscription. `pi` only — see the allow-lists below.         |
+| Alias                 | Backend       | Notes                                                                      |
+| --------------------- | ------------- | -------------------------------------------------------------------------- |
+| `deepseek-v4.1-flash` | OpenRouter    | Cloud, billed. The Hermes default and phone-client default.                |
+| `qwen3.8-omni-flash`  | OpenRouter    | Cloud. **Vision + audio + video.**                                         |
+| `gpt-5.6-luna`        | OpenRouter    | Cloud. **Vision**; 404s on a video part.                                   |
+| `voyage-code-4`       | OpenRouter    | Cloud. Embeddings, 1024 dims. Not on any client's allow-list.              |
+| `nvidia-llama`        | Dan's gateway | Self-hosted `inkling-2-mini` (vLLM), 151k context. Best local pick.        |
+| `intel-vl`            | Dan's gateway | **Vision**: Qwen3-VL-8B on an Intel Arc. Paperless + Immich use it.        |
+| `claude-*-5-5`        | cliproxyapi   | The paid subscription. `pi` (and 8082 callers such as Hermes) — see below. |
 
 The two OpenRouter vision aliases exist for photo/video intake (the walkthrough-to-CSV route). Both read image barcodes well enough to be useful but
 not perfectly: on a 49-frame test, each produced one ISBN-13 whose check digit did
