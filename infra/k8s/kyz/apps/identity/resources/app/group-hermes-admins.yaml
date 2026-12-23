@@ -1,0 +1,16 @@
+---
+# Members can sign in to Hermes' dashboard (hermes.waltr.tech). The dashboard's
+# KanidmOAuth2Client scopes only this group, so Kanidm issues no token to
+# anyone else. Not a built-in group, so declaring `members` is safe. The
+# dashboard used to scope `idm_admins`, which holds only the operator account —
+# see docs/kanidm.md for why `rwaltr` must not be added there.
+apiVersion: kaniop.rs/v1beta1
+kind: KanidmGroup
+metadata:
+  name: hermes-admins
+spec:
+  kanidmRef:
+    name: kanidm
+  kanidmName: hermes_admins
+  members:
+    - rwaltr
