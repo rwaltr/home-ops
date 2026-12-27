@@ -1,0 +1,112 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+# ntfy — self-hosted push notifications. Deployed for the end-to-end encrypted
+# Hermes Agent push path on Android without Google Play Services
+# (https://kyllene.app/push/). The phone must reach it off-LAN, so the route is
+# on envoy-external as well as envoy-internal.
+#
+# Auth is on and the default is deny-all: nothing can publish or subscribe until
+# a user and token exist. Create them once after first deploy (state lives in the
+# PVC, so it survives restarts and is backed up by kopiur):
+#   kubectl -n default exec deploy/ntfy -- ntfy user add --role=admin <name>
+#   kubectl -n default exec deploy/ntfy -- ntfy token add <name>
+# Runs as uid 1000 on :8080 with a read-only root filesystem; the image is
+# alpine with a single static binary, so only /var/lib/ntfy and /tmp are written.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: ntfy
+spec:
+  interval: 1h
+  chartRef:
+    kind: OCIRepository
+    name: ntfy
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      strategy: rollback
+      retries: 3
+  values:
+    fullnameOverride: ntfy
+    defaultPodOptions:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+    controllers:
+      ntfy:
+        strategy: Recreate
+        containers:
+          app:
+            image:
+              repository: docker.io/binwiederhier/ntfy
+              tag: v2.39.0@sha256:0d9454429e6ae94723076da75068319e9ad6a9a0d1a4cf73004ba9f21a48e16d
+            args:
+              - serve
+            env:
+              TZ: America/Chicago
+              NTFY_BASE_URL: https://ntfy.waltr.tech
+              NTFY_LISTEN_HTTP: ":8080"
+              NTFY_BEHIND_PROXY: "true"
+              NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
+              NTFY_AUTH_FILE: /var/lib/ntfy/user.db
+              NTFY_AUTH_DEFAULT_ACCESS: deny-all
+              NTFY_ATTACHMENT_CACHE_DIR: /var/lib/ntfy/attachments
+              NTFY_ENABLE_LOGIN: "true"
+            probes:
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /v1/health
+                    port: &port 8080
+                  periodSeconds: 30
+                  timeoutSeconds: 3
+                  failureThreshold: 3
+              readiness: *probes
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+    service:
+      app:
+        ports:
+          http:
+            port: *port
+    route:
+      app:
+        hostnames:
+          - ntfy.waltr.tech
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+          - name: envoy-external
+            namespace: network
+    persistence:
+      data:
+        type: persistentVolumeClaim
+        accessMode: ReadWriteOnce
+        size: 2Gi
+        storageClass: openebs-hostpath
+        forceRename: ntfy-data
+        globalMounts:
+          - path: /var/lib/ntfy
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
