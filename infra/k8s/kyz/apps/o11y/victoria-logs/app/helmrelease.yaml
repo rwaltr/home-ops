@@ -47,7 +47,10 @@ spec:
           # limit also decides how much it may cache and merge.
           # 512Mi was still too small: the working set sits at ~400Mi and spikes
           # to ~500Mi, OOMKilled at 05:11 and 19:04 UTC on 2026-12-06 (8 restarts).
-          memory: 768Mi
+          # 768Mi was OOMKilled at 00:00:08 UTC on 2026-12-27 (restart 5, 6 days
+          # after the previous start). The 7d working set sits at ~490Mi with
+          # spikes to ~700Mi, so 768Mi leaves under 10% headroom for a midnight spike.
+          memory: 1Gi
       serviceMonitor:
         enabled: true
     # The chart's default Vector agent would duplicate Fluent Bit collection.
