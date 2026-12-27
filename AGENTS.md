@@ -89,6 +89,7 @@ Ping a skill explicitly with `/skill:verify-change` if the model doesn't auto-lo
 - `docs/tracing.md` — Grafana Tempo, OTLP trace sources, Explore/Drilldown, retention, and log correlation
 - `docs/alerting.md` — Alertmanager routing (pushover, blackholes, silences)
 - `docs/mosquitto.md` — MQTT broker + HA discovery
+- `docs/ntfy.md` — ntfy pause, retained state, and resume checklist
 - `docs/calendar.md` — Radicale + CalDAV / Remind feed
 - `docs/freshrss.md` — FreshRSS
 - `docs/music-assistant.md` — Music Assistant server: player bridges over macvlan, library mount, first-run steps

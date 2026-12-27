@@ -1,15 +1,9 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
-# ntfy — self-hosted push notifications. Deployed for the end-to-end encrypted
-# Hermes Agent push path on Android without Google Play Services
-# (https://kyllene.app/push/). The phone must reach it off-LAN, so the route is
-# on envoy-external as well as envoy-internal.
-#
-# Auth is on and the default is deny-all: nothing can publish or subscribe until
-# a user and token exist. Create them once after first deploy (state lives in the
-# PVC, so it survives restarts and is backed up by kopiur):
-#   kubectl -n default exec deploy/ntfy -- ntfy user add --role=admin <name>
-#   kubectl -n default exec deploy/ntfy -- ntfy token add <name>
+# ntfy — paused 2026-12-27 at rwaltr's request while he researches the auth design.
+# replicas: 0 keeps the PVC and kopiur backup without running the workload. The
+# route is removed too: no internal or public access while paused. See docs/ntfy.md.
+# When resuming, settle OIDC vs native auth and Kyllene API access first.
 # Runs as uid 1000 on :8080 with a read-only root filesystem; the image is
 # alpine with a single static binary, so only /var/lib/ntfy and /tmp are written.
 apiVersion: helm.toolkit.fluxcd.io/v2
@@ -41,6 +35,7 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
     controllers:
       ntfy:
+        replicas: 0
         strategy: Recreate
         containers:
           app:
@@ -88,15 +83,6 @@ spec:
         ports:
           http:
             port: *port
-    route:
-      app:
-        hostnames:
-          - ntfy.waltr.tech
-        parentRefs:
-          - name: envoy-internal
-            namespace: network
-          - name: envoy-external
-            namespace: network
     persistence:
       data:
         type: persistentVolumeClaim
