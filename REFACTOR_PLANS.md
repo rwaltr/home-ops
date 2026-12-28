@@ -626,6 +626,23 @@ at a time (console log only shows `res=failed`; detail stays in the journal).
 
 ## Session log
 
+### 2026-12-28 — k8s-gateway health checks track the HelmRelease, not its chart repository
+
+- At 07:45 UTC, `KustomizationReconciliationFailure` was firing while the
+  `network/k8s-gateway` Kustomization had `wait: true`, no explicit health
+  checks, and `Ready=Unknown`. The live Flux CRD explains that `wait: true`
+  checks all reconciled resources and ignores `healthChecks`.
+- The HelmRepository was `Ready=False` with an upstream index fetch `502`; its
+  last stored artifact was from December 10. The HelmRelease remained Ready on
+  chart `3.7.4`, and its deployment was 1/1 available: this was a chart-source
+  outage, not a current gateway workload outage. PR #999 was closed unmerged;
+  its health-check-only proposal would still have been ignored with `wait: true`.
+- **Fix**: set `wait: false` and explicitly health-check only the
+  `network/k8s-gateway` HelmRelease. The Kustomization can now reflect the
+  deployed release's health without turning an unavailable chart index into a
+  gateway outage. The chart-source decision remains tracked in issue #1000;
+  this change does not replace or repair the repository.
+
 ### 2026-11-09 — litellm proxy memory ceiling raised from its measured peak
 
 - **litellm's `app` container OOMKilled under concurrent chat load** (2026-11-09
