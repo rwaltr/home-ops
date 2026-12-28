@@ -5,6 +5,11 @@ kind: Kustomization
 metadata:
   name: k8s-gateway
 spec:
+  healthChecks:
+    - apiVersion: helm.toolkit.fluxcd.io/v2
+      kind: HelmRelease
+      name: k8s-gateway
+      namespace: network
   interval: 1h
   path: ./infra/k8s/kyz/apps/network/k8s-gateway/app
   prune: true
@@ -13,7 +18,8 @@ spec:
     name: flux-system
     namespace: flux-system
   targetNamespace: network
-  wait: true
+  # With wait enabled Flux ignores healthChecks and checks every reconciled object.
+  wait: false
   dependsOn:
     - name: cilium
       namespace: kube-system
