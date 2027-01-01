@@ -133,6 +133,20 @@
         "username": "agentgateway",
         "vault": "${data.onepassword_vault.secrets.uuid}"
       },
+      "bookorbit_setup": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/bookorbit_setup/item",
+            "uniqueId": "bookorbit_setup"
+          }
+        },
+        "category": "login",
+        "password": "${random_bytes.bookorbit_setup_token.hex}",
+        "title": "bookorbit-setup",
+        "url": "https://bookorbit.waltr.tech",
+        "username": "bookorbit",
+        "vault": "${data.onepassword_vault.secrets.uuid}"
+      },
       "cliproxyapi": {
         "//": {
           "metadata": {
@@ -261,6 +275,15 @@
       }
     },
     "random_bytes": {
+      "bookorbit_setup_token": {
+        "//": {
+          "metadata": {
+            "path": "bootstrap/bookorbit_setup/random",
+            "uniqueId": "bookorbit_setup_token"
+          }
+        },
+        "length": 32
+      },
       "session_key": {
         "//": {
           "metadata": {

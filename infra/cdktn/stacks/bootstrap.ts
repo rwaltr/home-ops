@@ -243,6 +243,19 @@ export class BootstrapStack extends TerraformStack {
       randomLogicalId: "mikrotik_mcp_token",
     });
 
+    // BookOrbit's initial local-admin setup requires a bootstrap token in production.
+    // The operator reads it once through the setup UI; the app's one-time setup guard
+    // rejects further use after the first account exists.
+    new MintedLogin(this, "bookorbit_setup", {
+      vault: vault.uuid,
+      title: "bookorbit-setup",
+      url: "https://bookorbit.waltr.tech",
+      username: "bookorbit",
+      itemLogicalId: "bookorbit_setup",
+      randomLogicalId: "bookorbit_setup_token",
+      kind: "hex",
+    });
+
     // Inbound keys for the gateway's public door, one per client.
     const llm = "https://llm.waltr.tech";
     minted("grok", { title: "grok", url: llm, randomLogicalId: "grok_key" });
