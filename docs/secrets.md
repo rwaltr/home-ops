@@ -20,16 +20,25 @@ references in `fnox.toml` and values in 1Password — never in git.
 
 ## Who writes what
 
-| Written by                                       | Examples                                                                                                                                         |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **You**, by hand in 1Password                    | Cloudflare, OpenRouter, Pushover, GitHub App, Reolink, Soulseek                                                                                  |
-| **Terraform**, `infra/cdktn/stacks/bootstrap.ts` | the Tailscale operator's OAuth client, the cluster's Cloudflare DNS tokens, the MikroTik MCP server's bearer token, CLIProxyAPI's front-door key |
-| **External Secrets**, in the cluster             | Homepage's session cookie secret, FreshRSS's OIDC crypto key, and Kept, RustFS and AudioMuse credentials — see below                             |
+| Written by                                       | Examples                                                                                                                                                                                   |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **You**, by hand in 1Password                    | Cloudflare, OpenRouter, Pushover, GitHub App, Reolink, Soulseek                                                                                                                            |
+| **Terraform**, `infra/cdktn/stacks/bootstrap.ts` | the Tailscale operator's OAuth client, the cluster's Cloudflare DNS tokens, the MikroTik MCP server's bearer token, CLIProxyAPI's front-door key, BookOrbit's one-time initial-setup token |
+| **External Secrets**, in the cluster             | Homepage's session cookie secret, FreshRSS's OIDC crypto key, and Kept, RustFS and AudioMuse credentials — see below                                                                       |
 
 `bootstrap` is the only project that holds `OP_SERVICE_ACCOUNT_TOKEN`, and the
 only thing in the repo that writes to 1Password. It cannot create the credential
 it authenticates as, so that one is hand-made — see `docs/tailscale.md` for the
 one-time step.
+
+## BookOrbit initial setup
+
+The `bookorbit-setup` Login item is minted by the `bootstrap` stack. BookOrbit
+requires `SETUP_BOOTSTRAP_TOKEN` in production and uses it only to authorize the
+first local administrator setup; its setup marker and user check prevent creating
+another initial account afterward. The app reads the item's `password` through
+External Secrets. Keep this value in 1Password and use it in BookOrbit's setup UI;
+never put it in a manifest or chat.
 
 ## Kept, the shared RustFS and AudioMuse
 
