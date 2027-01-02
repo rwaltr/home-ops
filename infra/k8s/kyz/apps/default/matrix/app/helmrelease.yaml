@@ -58,7 +58,7 @@ spec:
           app:
             image:
               repository: ghcr.io/matrix-construct/tuwunel
-              tag: v1.9.4@sha256:0e86c6164d6c9f5b60291938eb61ad8395021c37fe58d47a963ea7edddbedaec
+              tag: v2.1.2@sha256:8f2d3608f4eed82cdf988da8cf1e9200a23f12267a92171c11014d47183d4dcf
             env:
               TZ: America/Chicago
               TUWUNEL_SERVER_NAME: matrix.waltr.tech
